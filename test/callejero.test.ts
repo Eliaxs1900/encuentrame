@@ -324,6 +324,48 @@ describe('autocompletado con el sitio escrito en el texto', () => {
   });
 });
 
+describe('el orden no importa', () => {
+  /** «calle · código postal · población» de la primera, con su estado. */
+  const buscada = (texto: string) => {
+    const { estado, resultados } = new Callejero(ruta).buscarTexto(texto);
+    const [primera] = resultados;
+    return `${estado}: ${primera?.calle} · ${primera?.codigoPostal} · ${primera?.poblacion}`;
+  };
+
+  test('la calle, el número, el piso, la población y el código postal, en cualquier orden', () => {
+    const esperada = buscada('calle del arenal 5 madrid');
+    assert.match(esperada, /^encontrada: .*Arenal, 5 · 28013 · Madrid$/);
+    for (const texto of [
+      'calle del arenal madrid 5',
+      'madrid calle del arenal 5',
+      'madrid 5 calle del arenal',
+      '5 calle del arenal madrid',
+      '28013 calle del arenal 5',
+      'calle del arenal 28013 5',
+    ])
+      assert.equal(buscada(texto), esperada, texto);
+    assert.match(buscada('2ºB calle del arenal 5 madrid'), /^encontrada: .*Arenal, 5, 2ºB · 28013 · Madrid$/);
+  });
+
+  test('en Barcelona también', () => {
+    const esperada = buscada('passeig de gracia 43 barcelona');
+    assert.match(esperada, /^encontrada: /);
+    for (const texto of [
+      'passeig de gracia barcelona 43',
+      '43 passeig de gracia barcelona',
+      'barcelona 43 passeig de gracia',
+    ])
+      assert.equal(buscada(texto), esperada, texto);
+  });
+
+  test('mientras se escribe, con la población delante', () => {
+    const sugeridas = (texto: string) =>
+      new Callejero(ruta).sugerir({ texto }).resultados.map((d) => `${d.calle} · ${d.poblacion}`);
+    assert.ok(sugeridas('madrid calle del aren').includes('Calle Arenal · Madrid'));
+    assert.ok(sugeridas('madrid 5 calle del aren').includes('Calle Arenal · Madrid'));
+  });
+});
+
 describe('el nombre bien escrito', () => {
   test('en minúsculas o mayúsculas: mayúscula inicial y partículas en minúscula', () => {
     assert.equal(nombreBienEscrito('las huertas'), 'Las Huertas');

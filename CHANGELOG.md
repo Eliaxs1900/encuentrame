@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- **El orden no importa.** La calle, el número, el piso, la población, la provincia y el código postal, en cualquier
+  orden: «madrid 5 calle del arenal», «calle del arenal madrid 5», «5 calle del arenal madrid», «2ºB calle del arenal 5
+  madrid». Si tal cual no está, se prueba con el número al final; la población entre la calle y el número, o delante,
+  solo vale si es un municipio escrito entero y ninguna otra lectura casa. Si no está, ofrece las mismas parecidas
+  esté donde esté la población. Mientras se escribe, también la población delante («madrid calle del aren»).
 - **La población a medio escribir también descarta** en `sugerir`: «calle del arenal mad» ya da la de Madrid (antes,
   ninguna hasta escribir la población entera), y lo mismo tras una coma.
 - **Los signos, como se escriben:** el apóstrofo (’ ´ `), la ele geminada (l·l, la «L.L» del INE) y las siglas con

@@ -21,11 +21,14 @@ export type Corte = {
   /** Lo que podría ser la provincia. */
   provincia?: string;
   codigoPostal?: string;
-  /** Lo que pierde este corte frente a los normales: el sitio escrito delante de la calle. */
+  /** Lo que pierde este corte frente a los normales: el sitio escrito delante de la calle o entre ella y el número. */
   penalizacion?: number;
 };
 
-/** Lo que pierde un corte con el sitio delante de la calle («Madrid, C/ Mayor 3»). */
+/**
+ * Lo que pierde un corte con el sitio fuera de su sitio: delante de la calle («Madrid, C/ Mayor 3») o entre la calle y
+ * el número («C/ Mayor Madrid 3»). Solo gana si ninguna lectura normal casa.
+ */
 export const PENALIZACION_SITIO_DELANTE = 20;
 
 /** Código postal de España: de 01000 a 52999. */
@@ -37,6 +40,8 @@ const SIN_NUMERO = /^(s\/n|s\.n\.?|sn)$/i;
 /** Lo que va detrás del número: piso, puerta, escalera… («2º», «2ºB», «bajo», «izq.», «pta», «esc») o una letra. */
 const PISO_O_PUERTA =
   /^(\d+\s*[ºª°]\S*|bajo|bj\.?|entlo\.?|entresuelo|[áa]tico|piso|planta|pl\.|puerta|pta\.?|esc\.?|escalera|izq(da)?\.?|izda\.?|dcha\.?|der\.?|drcha\.?|local|bis|portal|bloque|blq\.?|[a-z])$/i;
+/** El piso escrito como ordinal: «2º», «3ª», «2ºB», «1º izq» (el «1º»). */
+const PISO_ORDINAL = /^\d+\s*[ºª°]\S*$/;
 /** «nº», «núm.», «número» sueltos, que solo anuncian el número. */
 const ANUNCIO_DE_NUMERO = /^(n[º°o]\.?|n\.º|núm\.?|num\.?|número|numero)$/i;
 /** Palabras de tres letras que no son nombre: «del», «las», «los», «dos», «das». */
@@ -111,7 +116,9 @@ function anadirCortesConNumero(palabras: string[], cortes: Cortes): boolean {
     hayNumero = true;
     const { calle, siguiente } = calleHastaElNumero(palabras, posicion);
     for (const sitio of lecturasDelSitio(palabras.slice(siguiente))) cortes.anadir({ calle, ...sitio });
-    if (siguiente >= palabras.length) anadirSitioDelante(palabras, posicion, cortes);
+    if (siguiente < palabras.length) return;
+    anadirSitioDelante(palabras, posicion, cortes);
+    anadirSitioEnMedio(palabras, posicion, cortes);
   });
   return hayNumero;
 }
@@ -143,6 +150,65 @@ function anadirSitioDelante(palabras: string[], posicion: number, cortes: Cortes
     for (const sitio of lecturasDelSitio(palabras.slice(0, k)))
       cortes.anadir({ ...sitio, calle, penalizacion: PENALIZACION_SITIO_DELANTE });
   }
+}
+
+/**
+ * El sitio entre la calle y el número, si detrás del número no hay nada: «calle del arenal madrid 5», «passeig de
+ * gracia barcelona 43». Lo de antes es la calle y las últimas 1 a 4 palabras antes del número, el sitio.
+ */
+function anadirSitioEnMedio(palabras: string[], posicion: number, cortes: Cortes): void {
+  for (let k = 1; k <= Math.min(PALABRAS_DE_SITIO, posicion - 1); k++) {
+    const nombre = palabras.slice(0, posicion - k);
+    // Un nombre de verdad, sin contar el tipo de vía: «avenida de | madrid 3» no es la avenida «de».
+    if (!tieneNombre(nombre.filter((palabra) => !esTipoDeVia(palabra)))) continue;
+    const { calle } = calleHastaElNumero([...nombre, ...palabras.slice(posicion)], nombre.length);
+    for (const sitio of lecturasDelSitio(palabras.slice(posicion - k, posicion)))
+      cortes.anadir({ ...sitio, calle, penalizacion: PENALIZACION_SITIO_DELANTE });
+  }
+}
+
+/** ¿Es un número de portal (o «s/n»)? */
+const esNumero = (palabra: string): boolean => NUMERO_DE_PORTAL.test(palabra) || SIN_NUMERO.test(palabra);
+
+/**
+ * Lo escrito con el piso escrito como ordinal («2ºB», «3ª») detrás del número, si estaba delante: «2ºB calle del
+ * arenal 5 madrid» → «calle del arenal 5 2ºB madrid». `null` si no había que moverlo.
+ */
+export function conLosPisosDetrasDelNumero(texto: string): string | null {
+  const palabras = palabrasDeLaDireccion(texto);
+  let numero = -1;
+  palabras.forEach((palabra, i) => {
+    if (esNumero(palabra)) numero = i;
+  });
+  if (numero === -1) return null;
+  const pisos = palabras.slice(0, numero).filter((palabra) => PISO_ORDINAL.test(palabra));
+  if (pisos.length === 0) return null;
+  const sinPisos = palabras.filter((palabra, i) => i > numero || !PISO_ORDINAL.test(palabra));
+  const donde = sinPisos.indexOf(palabras[numero] ?? '') + 1;
+  return [...sinPisos.slice(0, donde), ...pisos, ...sinPisos.slice(donde)].join(' ');
+}
+
+/**
+ * Lo escrito con el número (y su piso) al final, si estaba delante de la calle: «5 calle del arenal madrid» → «calle
+ * del arenal madrid 5»; «madrid 5 calle del arenal» → «madrid calle del arenal 5». Con el número al final, las
+ * lecturas con el sitio delante o entre la calle y el número lo encuentran. `antes`: lo escrito delante del número
+ * (sin el código postal), que ha de ser nada o un sitio: si es parte de un nombre («17 - Cal Ortiz», «calle 8 de
+ * marzo»), el número no se mueve. `null` si no hay número o ya estaba al final.
+ */
+export function conElNumeroAlFinal(texto: string): { texto: string; antes: string } | null {
+  const escritas = palabrasDeLaDireccion(texto);
+  const codigo = escritas.find((palabra) => CODIGO_POSTAL.test(palabra));
+  const palabras = escritas.filter((palabra) => !CODIGO_POSTAL.test(palabra));
+  const posicion = palabras.findIndex(esNumero);
+  if (posicion === -1) return null;
+  let fin = posicion + 1;
+  while (fin < palabras.length && PISO_O_PUERTA.test(palabras[fin] ?? '') && !/^[aoe]$/i.test(palabras[fin] ?? ''))
+    fin++;
+  if (fin >= palabras.length) return null;
+  const resto = [...palabras.slice(0, posicion), ...palabras.slice(fin)];
+  if (!tieneNombre(resto)) return null;
+  const reordenado = [...resto, ...palabras.slice(posicion, fin), ...(codigo ? [codigo] : [])].join(' ');
+  return { texto: reordenado, antes: palabras.slice(0, posicion).join(' ') };
 }
 
 /** Sin número: las últimas 0 a 5 palabras como sitio. */
