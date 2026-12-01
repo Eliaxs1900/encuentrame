@@ -37,6 +37,9 @@ export function conLosSignosEnSuForma(texto: string): string {
     .replace(/Ŀl|ĿL/g, (geminada) => `L.${geminada[1]}`);
 }
 
+/** ¿Lleva punto, barra o «º»? Entonces es una abreviatura y no puede ser parte del nombre: «Avda.», «C/», «Pº». */
+export const llevaMarcaDeAbreviatura = (texto: string): boolean => /[./\\º]/.test(texto);
+
 /** ¿Lleva alguna tilde? */
 export const llevaTildes = (texto: string): boolean => /[̀-ͯ]/.test(texto.normalize('NFD'));
 

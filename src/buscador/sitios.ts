@@ -1,11 +1,19 @@
 /**
  * Los sitios donde buscar una calle: los municipios (o lugares) que se llaman como la población escrita.
  */
+import { municipioDeLaVia } from '../esquema.ts';
 import { clavesDePoblacion } from '../nombres.ts';
 import { codigoDeProvincia, numeroDeProvincia } from '../provincias.ts';
+import { esCincoCifras } from '../texto.ts';
 import type { Base } from './base.ts';
 import { parecido } from './parecido.ts';
-import { SITIO_LUGAR, SITIO_MUNICIPIO, SITIO_PRINCIPIO_DEL_NOMBRE } from './puntuacion.ts';
+import {
+  SITIO_CODIGO_POSTAL,
+  SITIO_LUGAR,
+  SITIO_MUNICIPIO,
+  SITIO_PRINCIPIO_DEL_NOMBRE,
+  SITIO_PROVINCIA,
+} from './puntuacion.ts';
 
 /** Un sitio donde buscar: el municipio, el nombre que va en «población» y cómo se ha encontrado (`SITIO_*`). */
 export type Sitio = { municipio: number; nombre: string; como: number };
@@ -97,4 +105,19 @@ export function esUnSitio(base: Base, texto: string): boolean {
     if (clavesDePoblacion(poblacion).some((clave) => base.municipiosPorClave.has(clave))) return true;
   }
   return false;
+}
+
+/** El código postal escrito (si es de 5 cifras), y la provincia: la del código postal o la escrita. */
+export function codigoYProvincia(codigoEscrito: string | undefined, provinciaEscrita: string | undefined) {
+  const escrito = codigoEscrito?.trim() ?? '';
+  const codigoPostal = esCincoCifras(escrito) ? Number(escrito) : undefined;
+  const textoDeProvincia = codigoPostal ? escrito.slice(0, 2) : codigoDeProvincia(provinciaEscrita ?? '');
+  return { escrito, codigoPostal, provincia: textoDeProvincia ? Number(textoDeProvincia) : undefined };
+}
+
+/** El sitio de una vía encontrada buscando sin población: en la provincia, o acotado por el código postal escrito. */
+export function sitioDeLaProvincia(base: Base, via: number, codigoPostal: number | undefined): Sitio {
+  const municipio = municipioDeLaVia(via);
+  const como = codigoPostal ? SITIO_CODIGO_POSTAL : SITIO_PROVINCIA;
+  return { municipio, nombre: base.nombres.get(municipio) ?? '', como };
 }

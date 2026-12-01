@@ -44,6 +44,12 @@
   foco al campo; «Dejarlo como está» va también con el teclado; para el lector de pantalla, cada lista con su nombre y
   una sola región viva. `?trozos=` vale sin la barra final. Los GIFs, rehechos con la dirección entera mientras se
   escribe.
+- **Por dentro, más limpio (responde lo mismo):** el autocompletado, en su fichero (`buscador/sugerencias.ts`); fuera
+  el código que no se usaba (`mismaPoblacion`, doce abreviaturas a mano que el INE ya trae y nunca se aplicaban, una
+  comprobación que siempre daba sí); lo repetido, una vez (la provincia de un municipio, la marca de una abreviatura,
+  las tildes); las vías guardadas de cada municipio son de verdad las de los últimos pedidos. `OpcionesDeLosTrozos`
+  sale también del punto de entrada. Pruebas nuevas: las parecidas, `falta-sitio`, exportar desde la terminal,
+  `buscar` y `sugerir` por HTTP, y la de los ficheros estáticos, que no probaba nada (no había carpeta que servir).
 - **La documentación, al día:** la API cuenta el orden libre, los signos, los avisos de `new Callejero(ruta,
   registrar)`, `sin-base` con una base de otra versión, exportar desde el código, las opciones de la terminal y sus
   códigos de salida; el contrato, los trozos; la calidad, las cifras de la exhaustiva con las tablas v7 y las pruebas

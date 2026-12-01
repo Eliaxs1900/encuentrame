@@ -152,6 +152,28 @@ describe('importar el callejero del INE', () => {
 });
 
 describe('callejero (en local, con el del INE)', () => {
+  test('con una errata, «parecidas»: la buena entre ellas, para ofrecerla y no rellenar sola', () => {
+    const callejero = new Callejero(ruta);
+    assert.deepEqual(callejero.buscarTexto('calle del arneal 5 madrid'), {
+      estado: 'parecidas',
+      resultados: [{ calle: 'Calle Arenal, 5', codigoPostal: '28013', poblacion: 'Madrid', provincia: 'Madrid' }],
+    });
+    const mayor = callejero.buscarTexto('calle mayr 3 madrid');
+    assert.equal(mayor.estado, 'parecidas');
+    assert.ok(mayor.resultados.some((direccion) => direccion.calle === 'Calle Mayor, 3'));
+  });
+
+  test('sugerir sin sitio: con menos de 3 letras, «falta-sitio»; con 3, en toda España', () => {
+    const callejero = new Callejero(ruta);
+    assert.deepEqual(callejero.sugerir({ texto: 'ma' }), { estado: 'falta-sitio', total: 0, resultados: [] });
+    const enEspana = callejero.sugerir({ texto: 'are' });
+    assert.equal(enEspana.estado, 'ok');
+    assert.deepEqual(
+      enEspana.resultados.map((direccion) => direccion.poblacion),
+      ['Madrid', 'Pozuelo de Alarcón'],
+    );
+  });
+
   test('sugerir con un límite negativo no da ninguna (no «todas menos las últimas»)', () => {
     const callejero = new Callejero(ruta);
     const todas = callejero.sugerir({ texto: 'are', poblacion: 'Madrid' });

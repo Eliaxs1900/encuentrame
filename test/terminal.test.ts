@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -66,6 +66,18 @@ describe('la orden «encuentrame»', () => {
     const { codigo, salida } = ejecutar('info', '--base', join(carpeta, 'no-existe.db'));
     assert.equal(codigo, 1);
     assert.deepEqual(JSON.parse(salida), { disponible: false });
+  });
+
+  test('exportar: unos municipios de una pieza, o toda la base a trozos', () => {
+    const datos = join(carpeta, 'datos.json');
+    assert.equal(ejecutar('exportar', '--base', base, '--municipios', '28079', '--salida', datos).codigo, 0);
+    const { vias } = JSON.parse(readFileSync(datos, 'utf8')) as { vias: [number][] };
+    assert.ok(vias.length > 0);
+    assert.ok(vias.every(([id]) => Math.floor(id / 100_000) === 28079));
+    const trozos = join(carpeta, 'trozos');
+    assert.equal(ejecutar('exportar', '--base', base, '--trozos', trozos).codigo, 0);
+    for (const trozo of ['comun', 'provincia-28', 'provincia-8', 'espana-0'])
+      assert.ok(existsSync(join(trozos, `${trozo}.json`)), trozo);
   });
 
   test('importar --provincia acepta el nombre o el código', () => {

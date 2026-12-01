@@ -90,9 +90,7 @@ const FORMAS_DE_PROVINCIA: readonly (readonly [forma: string, provincia: string]
     formas.set(plegar(nombre), nombre);
     for (const pieza of nombre.split('/')) formas.set(plegar(pieza), nombre);
   }
-  const oficiales = new Set(Object.values(PROVINCIAS));
-  for (const [forma, nombre] of Object.entries(NOMBRES_DE_USO_CORRIENTE))
-    if (oficiales.has(nombre)) formas.set(forma, nombre);
+  for (const [forma, nombre] of Object.entries(NOMBRES_DE_USO_CORRIENTE)) formas.set(forma, nombre);
   return [...formas].sort((a, b) => b[0].length - a[0].length);
 })();
 
@@ -135,7 +133,12 @@ export function nombreDeProvincia(texto: string): string | undefined {
 
 /** La provincia de un municipio por su código del INE (provincia × 1000 + municipio): 28079 → «Madrid». */
 export const provinciaDelMunicipio = (municipio: number): string =>
-  PROVINCIAS[String(Math.floor(municipio / 1000)).padStart(2, '0')] ?? '';
+  PROVINCIAS[String(numeroDeProvincia(municipio)).padStart(2, '0')] ?? '';
+
+/** El código del INE de un municipio es su provincia × 1000 + su número en ella. */
+const MUNICIPIOS_POR_PROVINCIA = 1000;
 
 /** El número de provincia de un municipio por su código del INE: 28079 → 28. */
-export const numeroDeProvincia = (municipio: number): number => Math.floor(municipio / 1000);
+export function numeroDeProvincia(municipio: number): number {
+  return Math.floor(municipio / MUNICIPIOS_POR_PROVINCIA);
+}

@@ -33,7 +33,7 @@ export type Candidata = {
 };
 
 /** Una vía tal como sale de la base. */
-export type FilaDeVia = { id: number; tipo: string; nombre?: string | null; clave: string };
+export type FilaDeVia = { id: number; tipo: string; nombre: string; clave: string };
 
 export type Nivel = 0 | 1 | 2;
 
@@ -69,8 +69,7 @@ function conElArticuloDelante(texto: string): string {
 }
 
 export function candidata(fila: FilaDeVia): Candidata {
-  const nombre = fila.nombre ?? fila.clave;
-  return { id: fila.id, tipo: fila.tipo, nombre, hablado: nombreHablado(nombre), clave: fila.clave };
+  return { id: fila.id, tipo: fila.tipo, nombre: fila.nombre, hablado: nombreHablado(fila.nombre), clave: fila.clave };
 }
 
 /** Lo escrito, listo para comparar: sin tipo de vía ni número, con el espacio del final si lo hay («Las »). */
