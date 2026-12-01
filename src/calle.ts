@@ -2,8 +2,10 @@
  * La calle de una dirección española, por piezas: tipo de vía («C/», «Rúa», «Avda.»…), nombre, número (con su letra)
  * y lo que va detrás (piso y puerta). No depende de Node: vale también en el navegador.
  */
+
 import { claseDelTipo, formaDelTipo, TIPO_DELANTE, TIPO_DETRAS, TIPOS_QUE_PIDEN_MARCA } from './diccionario-tipos.ts';
 import { claveDeCalle } from './nombres.ts';
+import { PALABRA_DE_PISO } from './texto.ts';
 
 export type PartesDeCalle = {
   /** El tipo tal y como se escribió («C/», «Avda.», «Rúa»), si se escribió. */
@@ -34,9 +36,12 @@ const SIN_NUMERO = /[\s,]+(?:s\/n|s\.n\.|sin n[úu]mero|sn)\.?\s*$/i;
 /** Un número de portal (con «nº» delante si lo lleva) y su letra, seguido de espacio, coma o el final. */
 const NUMERO_CANDIDATO = /[\s,]+(?:n[º°o]\.?\s*)?(\d{1,4})(?:\s?([a-z])(?![\p{L}ºª°]))?(?=$|[\s,])/giu;
 
-/** Lo que puede ir detrás del número: piso, puerta, escalera… («2ºB», «3º izq.», «bajo», «esc. 2», «local 4»). */
-const DETRAS_DEL_NUMERO =
-  /^(\d+\s*[ºª°o]|\d+[ºª°]?\s*[a-z]?$|bajo|bj\.?|entlo|entresuelo|[áa]tico|piso|planta|pl\.|puerta|pta\.?|esc\.?|escalera|izq|izda|dcha|der|drcha|local|bis|portal|bloque|blq)/i;
+/** Lo de detrás del número que es el piso: empieza con una palabra de piso, o es otro número con su letra («2 B»). */
+const esElPiso = (detras: string): boolean =>
+  PALABRA_DE_PISO.test(detras.split(/[\s,]+/)[0] ?? '') || /^\d+[ºª°]?\s*[a-z]?$/i.test(detras);
+
+/** Dos portales: «5 y 7» (la «y» no es la letra del portal; con «e» u «o» puede ser parte del nombre: «Carrer 02 E 3»). */
+const OTRO_PORTAL = /^(y)\s+(\d{1,4}[a-z]?)(?![\p{L}\d])\s*,?\s*(.*)$/iu;
 
 /**
  * Separa la calle en sus piezas. El número es el primero que va solo al final o con piso o puerta detrás: «Calle 3 de
@@ -85,7 +90,17 @@ function leerConNumero(texto: string, candidato: RegExpMatchArray, conTipo: bool
     .trim();
   // Sin letras delante no hay nombre, salvo que se haya escrito el tipo: «calle 613 1» es la calle 613, nº 1.
   if (!/\p{L}/u.test(nombre) && !(conTipo && /\d/.test(nombre))) return null;
-  if (detras && !DETRAS_DEL_NUMERO.test(detras)) return null;
+  const otroPortal = letra && /^y$/i.test(letra) ? OTRO_PORTAL.exec(`${letra} ${detras}`) : null;
+  if (otroPortal) {
+    const [, y = '', segundo = '', resto = ''] = otroPortal;
+    return {
+      nombre: nombre.replace(/[\s,]+$/, ''),
+      portal: Number(cifras),
+      numero: `${cifras} ${y.toLowerCase()} ${segundo}`,
+      ...(resto ? { resto } : {}),
+    };
+  }
+  if (detras && !esElPiso(detras)) return null;
   return {
     nombre: nombre.replace(/[\s,]+$/, ''),
     portal: Number(cifras),

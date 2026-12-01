@@ -6,8 +6,10 @@
 /**
  * La versión de las tablas. Si la base es de otra, no se abre y la actualización automática la vuelve a importar.
  * 5: las columnas en castellano. 6: las claves con la ele geminada y las siglas sin puntos («Brussel·les», «O.N.C.E.»).
+ * 7: los nombres de municipio y de lugar con las partículas catalanas y baleares en minúscula («Lliçà d'Amunt», «Sant
+ * Vicenç dels Horts»).
  */
-export const VERSION_TABLAS = '6';
+export const VERSION_TABLAS = '7';
 
 /** El código de una vía: municipio × 100000 + vía del INE. Un municipio es así un intervalo de códigos. */
 export const VIAS_POR_MUNICIPIO = 100_000;

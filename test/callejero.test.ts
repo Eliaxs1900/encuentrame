@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { Callejero } from '../src/buscador/callejero.ts';
 import { separarCalle } from '../src/calle.ts';
+import { tipoParaMostrar } from '../src/diccionario-tipos.ts';
 import { importarZip } from '../src/importar.ts';
 import { claveDeCalle, claveDeLugar, conTildesDe, nombreBienEscrito, nombreDeMunicipio } from '../src/nombres.ts';
 import type { Consulta } from '../src/tipos.ts';
@@ -307,6 +308,22 @@ describe('autocompletado con el sitio escrito en el texto', () => {
     assert.deepEqual(sugeridas('calle del arenal madrid'), ['Calle Arenal · Madrid']);
   });
 
+  test('«5 y 7» son dos portales; una palabra que empieza como un piso no es un piso', () => {
+    assert.equal(separarCalle('calle del arenal 5 y 7').numero, '5 y 7');
+    assert.equal(separarCalle('calle mayor 3 escalona').portal, undefined);
+    assert.equal(separarCalle('calle mayor 3, 2º izq').resto, '2º izq');
+    const { estado, resultados } = new Callejero(ruta).buscarTexto('calle del arenal 5 y 7 madrid');
+    assert.equal(estado, 'encontrada');
+    assert.match(resultados[0]?.calle ?? '', /Arenal, 5 y 7$/);
+  });
+
+  test('las parecidas, también con el número delante', () => {
+    const parecidas = (texto: string) => new Callejero(ruta).buscarTexto(texto);
+    const detras = parecidas('calle del arnal 5 madrid');
+    assert.equal(detras.estado, 'parecidas');
+    assert.deepEqual(parecidas('5 calle del arnal madrid'), detras);
+  });
+
   test('el sitio a medio escribir también descarta, letra a letra', () => {
     assert.deepEqual(sugeridas('calle del arenal mad'), ['Calle Arenal · Madrid']);
     assert.deepEqual(sugeridas('calle del arenal, mad'), ['Calle Arenal · Madrid']);
@@ -382,6 +399,33 @@ describe('el nombre bien escrito', () => {
     assert.equal(conTildesDe('de Gracia', 'GRÀCIA (DE)'), 'de Gràcia');
     // Lo escrito con tildes se respeta.
     assert.equal(conTildesDe('dè gracia', 'GRACIA (DE)'), 'dè gracia');
+  });
+
+  test('las partículas de todas las lenguas, los romanos y las siglas', () => {
+    assert.equal(nombreBienEscrito('pi i margall'), 'Pi i Margall');
+    assert.equal(nombreBienEscrito('dels almogavers'), 'dels Almogavers');
+    assert.equal(nombreBienEscrito('les corts'), 'Les Corts');
+    assert.equal(nombreBienEscrito("d'en robador"), "d'en Robador");
+    assert.equal(nombreBienEscrito('CARLOS III'), 'Carlos III');
+    assert.equal(nombreBienEscrito('juan xxiii'), 'Juan XXIII');
+    assert.equal(nombreBienEscrito('carlos i'), 'Carlos I');
+    assert.equal(nombreBienEscrito('O.N.C.E.'), 'ONCE');
+  });
+
+  test('los municipios, con sus partículas y sus apóstrofos', () => {
+    assert.equal(nombreDeMunicipio("LLIÇÀ D'AMUNT"), "Lliçà d'Amunt");
+    assert.equal(nombreDeMunicipio('SANT VICENÇ DELS HORTS'), 'Sant Vicenç dels Horts');
+    assert.equal(nombreDeMunicipio('SANTA EULÀRIA DES RIU'), 'Santa Eulària des Riu');
+    assert.equal(nombreDeMunicipio("HOSPITALET DE LLOBREGAT (L')"), "L'Hospitalet de Llobregat");
+    assert.equal(nombreDeMunicipio('POBLA (SA)'), 'Sa Pobla');
+  });
+
+  test('los tipos de vía, con su tilde en su lengua', () => {
+    assert.equal(tipoParaMostrar('CAMI'), 'Camí');
+    assert.equal(tipoParaMostrar('JARDIN'), 'Jardín');
+    assert.equal(tipoParaMostrar('CASERIO'), 'Caserío');
+    // En catalán, «masia», sin tilde.
+    assert.equal(tipoParaMostrar('MASIA'), 'Masia');
   });
 
   test('la ele geminada, las siglas y los apóstrofos, como se escriben', () => {

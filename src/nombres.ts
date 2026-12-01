@@ -84,17 +84,28 @@ export function articuloDeCalle(nombre: string): string | undefined {
   return esArticulo ? delPrincipio : undefined;
 }
 
-/** Palabras que van en minúscula dentro de un nombre: «Puerta del Sol», «Calle de la Castellana». */
-const PALABRAS_EN_MINUSCULA: ReadonlySet<string> = new Set('de del la las los el y e da do das dos a o en'.split(' '));
+/**
+ * Las partículas que van en minúscula dentro de un nombre, de calle o de municipio, en todas las lenguas: «Puerta del
+ * Sol», «Rúa da Fonte», «Carrer de Pi i Margall», «Sant Vicenç dels Horts», «Santa Eulària des Riu».
+ */
+const PARTICULAS_EN_MINUSCULA: ReadonlySet<string> = new Set(
+  'de del la las los el y e i da do das dos a o en dels les els des es sa ses na'.split(' '),
+);
 
-/** Artículos que, al principio del nombre, son parte de él y van con mayúscula: «Las Huertas», «O Castro». */
-const ARTICULOS_CON_MAYUSCULA: ReadonlySet<string> = new Set('la las los el a o as os'.split(' '));
+/**
+ * Artículos que, al principio del nombre, son parte de él y van con mayúscula: «Las Huertas», «O Castro», «Les Corts»,
+ * «Sa Pobla».
+ */
+const ARTICULOS_CON_MAYUSCULA: ReadonlySet<string> = new Set('la las los el a o as os les els es sa ses'.split(' '));
 
-/** En minúsculas, con mayúscula al principio y detrás de guion, apóstrofo o barra: «PASSEIG» → «Passeig». */
+/** Un número romano de dos o más letras (hasta el XXXIX): «Carlos III», «Juan XXIII», «Siglo XX». */
+const NUMERO_ROMANO = /^(?=[ivx]{2,}$)x{0,3}(ix|iv|v?i{0,3})$/;
+
+/** En minúsculas, con mayúscula al principio y detrás de guion, apóstrofo, barra o paréntesis: «PASSEIG» → «Passeig». */
 export const conMayusculaInicial = (palabra: string): string =>
   palabra
     .toLowerCase()
-    .replace(/(^|[-'’/])(\p{Ll})/gu, (_, antes: string, letra: string) => antes + letra.toUpperCase());
+    .replace(/(^|[-'’/(])(\p{Ll})/gu, (_, antes: string, letra: string) => antes + letra.toUpperCase());
 
 /** De MAYÚSCULAS a nombre: «PUERTA DEL SOL» → «Puerta del Sol». */
 export function enMayusculasIniciales(texto: string): string {
@@ -102,7 +113,7 @@ export function enMayusculasIniciales(texto: string): string {
     .toLowerCase()
     .split(' ')
     .map((palabra, i) =>
-      i > 0 && PALABRAS_EN_MINUSCULA.has(palabra) ? palabra : palabra.charAt(0).toUpperCase() + palabra.slice(1),
+      i > 0 && PARTICULAS_EN_MINUSCULA.has(palabra) ? palabra : palabra.charAt(0).toUpperCase() + palabra.slice(1),
     )
     .join(' ');
 }
@@ -116,17 +127,29 @@ export function enMayusculasIniciales(texto: string): string {
  * El artículo del principio es parte del nombre («Las Huertas»); la preposición, no («de la Castellana»).
  */
 export function nombreBienEscrito(nombre: string): string {
+  const siglas = new Set<string>();
   const conSignos = nombre
     // La ele geminada con su punto volado («Brussel.les» → «Brussel·les»; la de principio de palabra, asturiana, no).
     .replace(/(\p{L})(l)\.(l)(?=\p{L})/giu, '$1$2·$3')
     // Las siglas, en mayúsculas y sin puntos, como las escribe la RAE («o.n.c.e.» → «ONCE»).
-    .replace(/(?<![\p{L}\p{N}])(?:\p{L}\.){2,}/gu, (sigla) => sigla.replaceAll('.', '').toUpperCase())
+    .replace(/(?<![\p{L}\p{N}])(?:\p{L}\.){2,}/gu, (conPuntos) => {
+      const sigla = conPuntos.replaceAll('.', '').toUpperCase();
+      siglas.add(sigla);
+      return sigla;
+    })
     // El apóstrofo, uno solo («L´Hospitalet», «d`Aro»).
     .replace(/(\p{L})[’´`](?=\p{L})/gu, "$1'");
   const palabras = conSignos.trim().split(/\s+/).filter(Boolean);
   if (tieneMayusculasAProposito(conSignos, palabras)) return palabras.join(' ');
   const todoEnMayusculas = conSignos === conSignos.toUpperCase();
-  return palabras.map((palabra, posicion) => escribirPalabra(palabra, posicion, todoEnMayusculas)).join(' ');
+  const comoSigla = (palabra: string) =>
+    siglas.has(palabra) ||
+    (!todoEnMayusculas && palabra.length > 1 && palabra === palabra.toUpperCase() && /^\p{Lu}+$/u.test(palabra));
+  return palabras
+    .map((palabra, posicion) =>
+      comoSigla(palabra) ? palabra : escribirPalabra(palabra, posicion, posicion === palabras.length - 1),
+    )
+    .join(' ');
 }
 
 /** Mezcla mayúsculas y minúsculas, y alguna palabra que no es la primera empieza con mayúscula. */
@@ -135,21 +158,27 @@ function tieneMayusculasAProposito(nombre: string, palabras: string[]): boolean 
   return mezclado && palabras.slice(1).some((palabra) => /^\p{Lu}/u.test(palabra));
 }
 
-function escribirPalabra(palabra: string, posicion: number, todoEnMayusculas: boolean): string {
+/**
+ * Una palabra de un nombre, bien escrita: las partículas en minúscula, salvo el artículo del principio; los números
+ * romanos en mayúsculas («Carlos III»; la «i» sola, solo al final: «Carlos I», pero «Pi i Margall»); y el artículo o la
+ * preposición con apóstrofo, en minúscula («de l'Onze», «Lliçà d'Amunt», «d'en Robador») menos el artículo del
+ * principio («L'Hospitalet», «S'Arenal»).
+ */
+function escribirPalabra(palabra: string, posicion: number, esLaUltima: boolean): string {
   const minuscula = palabra.toLowerCase();
-  // Una sigla, tal cual («ONCE»), si el nombre no viene todo en mayúsculas.
-  if (palabra.length > 1 && palabra === palabra.toUpperCase() && /^\p{Lu}+$/u.test(palabra) && !todoEnMayusculas)
-    return palabra;
+  if (posicion > 0 && (NUMERO_ROMANO.test(minuscula) || (minuscula === 'i' && esLaUltima)))
+    return palabra.toUpperCase();
+  const apostrofada = /^([dlns]['’])(\p{L}.*)$/u.exec(minuscula);
+  if (apostrofada) {
+    const [, delante = '', detras = ''] = apostrofada;
+    const cabeza = posicion === 0 && /^[ls]/.test(delante) ? delante.toUpperCase() : delante;
+    return cabeza + (PARTICULAS_EN_MINUSCULA.has(detras) ? detras : conMayusculaInicial(detras));
+  }
   if (posicion === 0) {
-    // La preposición apostrofada del principio, en minúscula («d'Aro»); el artículo es parte del nombre («L'Alba»).
-    if (/^[dn]['’]\p{L}/u.test(minuscula)) return `${minuscula.slice(0, 2)}${conMayusculaInicial(minuscula.slice(2))}`;
-    const preposicion = PALABRAS_EN_MINUSCULA.has(minuscula) && !ARTICULOS_CON_MAYUSCULA.has(minuscula);
+    const preposicion = PARTICULAS_EN_MINUSCULA.has(minuscula) && !ARTICULOS_CON_MAYUSCULA.has(minuscula);
     return preposicion ? minuscula : conMayusculaInicial(palabra);
   }
-  if (PALABRAS_EN_MINUSCULA.has(minuscula)) return minuscula;
-  // El artículo o la preposición apostrofados, en minúscula detrás de otra palabra: «de l'Onze», «Platja d'Aro».
-  const apostrofada = /^([dlns]['’])(.+)$/u.exec(minuscula);
-  return apostrofada ? `${apostrofada[1]}${conMayusculaInicial(apostrofada[2] ?? '')}` : conMayusculaInicial(palabra);
+  return PARTICULAS_EN_MINUSCULA.has(minuscula) ? minuscula : conMayusculaInicial(palabra);
 }
 
 const TILDES = /[̀-ͯ]/;
@@ -183,7 +212,7 @@ function conLasMayusculasDe(palabra: string, modelo: string): string {
 /** Las piezas de una calle para escribirla. */
 export type CalleParaEscribir = { tipo?: string; nombre: string; numero?: string; sinNumero?: boolean; resto?: string };
 
-/** La calle escrita como se pone en un albarán: «Calle del Arenal, 5, 2ºB». */
+/** La calle escrita como se pone en una dirección postal: «Calle del Arenal, 5, 2ºB». */
 export function escribirCalle({ tipo, nombre, numero, sinNumero, resto }: CalleParaEscribir): string {
   const cabeza = [tipo, nombre].filter(Boolean).join(' ');
   const numeroEscrito = numero ?? (sinNumero ? 's/n' : '');
@@ -192,9 +221,6 @@ export function escribirCalle({ tipo, nombre, numero, sinNumero, resto }: CalleP
 
 /** Artículo que el INE pone entre paréntesis detrás del nombre de un municipio o un lugar: «CORUÑA (A)». */
 const ARTICULO_DEL_INE = /^(.*?)\s*\((EL|LA|LOS|LAS|LES|A|O|OS|AS|L'|ELS|ES|SA|SES|S'|ERA|ETH)\)$/i;
-
-/** Palabras que van en minúscula en el nombre de un municipio (también la «i» catalana). */
-const MINUSCULAS_DE_MUNICIPIO: ReadonlySet<string> = new Set('de del la las los el y e i da do das dos en'.split(' '));
 
 /**
  * El nombre de un municipio o un lugar como se escribe, a partir del del INE: «CORUÑA (A)» → «A Coruña»;
@@ -209,15 +235,8 @@ function escribirPiezaDeMunicipio(pieza: string): string {
   const articulo = ARTICULO_DEL_INE.exec(pieza.trim());
   const delante = articulo?.[2];
   const nombre = articulo && delante ? `${delante}${delante.endsWith("'") ? '' : ' '}${articulo[1]}` : pieza.trim();
-  return nombre
-    .toLowerCase()
-    .split(' ')
-    .map((palabra, i) =>
-      i > 0 && MINUSCULAS_DE_MUNICIPIO.has(palabra)
-        ? palabra
-        : palabra.replace(/(^|[-'’(])(\p{Ll})/gu, (_, antes: string, letra: string) => antes + letra.toUpperCase()),
-    )
-    .join(' ');
+  const palabras = nombre.toLowerCase().split(' ');
+  return palabras.map((palabra, i) => escribirPalabra(palabra, i, i === palabras.length - 1)).join(' ');
 }
 
 /**

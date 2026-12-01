@@ -54,3 +54,10 @@ export const codigoPostalConCeros = (codigo: number): string => String(codigo).p
 
 /** ¿Es un código postal de cinco cifras escrito tal cual («28013»)? */
 export const esCincoCifras = (texto: string): boolean => /^\d{5}$/.test(texto);
+
+/**
+ * Una palabra de piso, puerta, escalera… («2º», «2ºB», «bajo», «izq.», «pta», «esc», «local») o una letra. Entera:
+ * «escalona» o «derio» no son «esc» ni «der». La comparten `separarCalle` (calle.ts) y el troceado de lo escrito (trocear.ts).
+ */
+export const PALABRA_DE_PISO =
+  /^(\d+\s*[ºª°o]\S*|bajo|bj\.?|entlo\.?|entresuelo|[áa]tico|piso|planta|pl\.|puerta|pta\.?|esc\.?|escalera|izq(da)?\.?|izquierda|izda\.?|dcha\.?|derecha|der\.?|drcha\.?|local|bis|portal|bloque|blq\.?|[a-z])$/i;

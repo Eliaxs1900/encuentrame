@@ -8,7 +8,7 @@
  */
 import { esTipoDeVia } from './diccionario-tipos.ts';
 import { codigoDeProvincia } from './provincias.ts';
-import { plegar } from './texto.ts';
+import { PALABRA_DE_PISO, plegar } from './texto.ts';
 
 /** Lo que ya hay en otros campos del formulario: vale de pista si lo escrito no trae sitio. */
 export type Pistas = { codigoPostal?: string; poblacion?: string; provincia?: string };
@@ -37,9 +37,8 @@ const CODIGO_POSTAL = /^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/;
 const NUMERO_DE_PORTAL = /^(?:n[º°o.]*\.?)?(\d{1,4})([a-z])?$/i;
 /** «s/n», «s.n.», «sn». */
 const SIN_NUMERO = /^(s\/n|s\.n\.?|sn)$/i;
-/** Lo que va detrás del número: piso, puerta, escalera… («2º», «2ºB», «bajo», «izq.», «pta», «esc») o una letra. */
-const PISO_O_PUERTA =
-  /^(\d+\s*[ºª°]\S*|bajo|bj\.?|entlo\.?|entresuelo|[áa]tico|piso|planta|pl\.|puerta|pta\.?|esc\.?|escalera|izq(da)?\.?|izda\.?|dcha\.?|der\.?|drcha\.?|local|bis|portal|bloque|blq\.?|[a-z])$/i;
+/** Lo que va detrás del número: piso, puerta, escalera… o una letra (la de `separarCalle`). */
+const PISO_O_PUERTA = PALABRA_DE_PISO;
 /** El piso escrito como ordinal: «2º», «3ª», «2ºB», «1º izq» (el «1º»). */
 const PISO_ORDINAL = /^\d+\s*[ºª°]\S*$/;
 /** «nº», «núm.», «número» sueltos, que solo anuncian el número. */
@@ -126,13 +125,16 @@ function anadirCortesConNumero(palabras: string[], cortes: Cortes): boolean {
 /** La calle hasta el número, con el piso y la puerta que vengan detrás, y dónde empieza el sitio. */
 function calleHastaElNumero(palabras: string[], posicion: number): { calle: string; siguiente: number } {
   let siguiente = posicion + 1;
+  // Dos portales: «5 y 7» (la «y» no es la letra del portal).
+  if (/^y$/i.test(palabras[siguiente] ?? '') && /^\d{1,4}[a-z]?$/i.test(palabras[siguiente + 1] ?? '')) siguiente += 2;
+  const finDelNumero = siguiente;
   const piso: string[] = [];
   while (siguiente < palabras.length && PISO_O_PUERTA.test(palabras[siguiente] ?? '')) {
     // «12 a coruña»: la «a» (o la «o», la «e») con más palabras detrás es el artículo del sitio, no una letra.
     if (/^[aoe]$/i.test(palabras[siguiente] ?? '') && siguiente + 1 < palabras.length) break;
     piso.push(palabras[siguiente++] ?? '');
   }
-  const cabeza = palabras.slice(0, posicion + 1).join(' ');
+  const cabeza = palabras.slice(0, finDelNumero).join(' ');
   // Una letra sola detrás del número es la del portal («10 A»); lo demás, piso y puerta («10, 2º B»).
   const calle =
     piso.length === 1 && /^[a-z]$/i.test(piso[0] ?? '')
