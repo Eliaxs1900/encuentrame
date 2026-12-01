@@ -79,8 +79,6 @@ const DISTANCIA_A_LA_MEJOR = 0.2;
 /** Poblaciones escritas que se miran para las parecidas, y para el autocompletado. */
 const SITIOS_PARA_PARECIDAS = 5;
 const SITIOS_PARA_SUGERIR = 40;
-/** Con el código postal escrito, cuántas sugerencias se comprueban contra sus tramos. */
-const SUGERENCIAS_A_COMPROBAR = 500;
 /** Las vías de cuántos municipios se guardan para el autocompletado (se escribe letra a letra en el mismo sitio). */
 const MUNICIPIOS_GUARDADOS = 16;
 /** Sin sitio dado, una vía sin tramos toma los códigos de su municipio si son, como mucho, estos. */
@@ -177,20 +175,21 @@ export class Buscador {
     const base = this.#laBase();
     if (!base) return SIN_BASE;
     const esta = (resultado: Resultado) => resultado.estado === 'encontrada' || resultado.estado === 'elegir';
-    const talCual = this.#buscarTalCual(base, texto, pistas, true);
-    if (esta(talCual)) return talCual;
-    // El orden no importa. Si tal cual no está: el piso escrito delante, detrás del número…
+    // El orden no importa. Tal cual; si no está, el piso escrito delante, detrás del número; y el número delante de la
+    // calle (o tras el sitio escrito delante), al final: «5 calle del arenal madrid», «madrid 5 calle del arenal». En
+    // este último, sin buscar en toda España: el sitio movido no es parte del nombre de la calle.
+    const intentos = [this.#buscarTalCual(base, texto, pistas, true)];
     const conLosPisos = conLosPisosDetrasDelNumero(texto);
-    if (conLosPisos) {
-      const conElPisoDetras = this.#buscarTalCual(base, conLosPisos, pistas, true);
-      if (esta(conElPisoDetras)) return conElPisoDetras;
-    }
-    // … y el número delante de la calle (o tras el sitio escrito delante), al final: «5 calle del arenal madrid»,
-    // «madrid 5 calle del arenal». Sin buscar en toda España: el sitio movido no es parte del nombre de la calle.
+    if (conLosPisos) intentos.push(this.#buscarTalCual(base, conLosPisos, pistas, true));
     const numero = conElNumeroAlFinal(conLosPisos ?? texto);
-    if (!numero || (numero.antes && !esUnSitio(base, numero.antes))) return talCual;
-    const conElNumeroDetras = this.#buscarTalCual(base, numero.texto, pistas, false);
-    return esta(conElNumeroDetras) ? conElNumeroDetras : talCual;
+    if (numero && (!numero.antes || esUnSitio(base, numero.antes)))
+      intentos.push(this.#buscarTalCual(base, numero.texto, pistas, false));
+    // La primera lectura que la encuentra; si ninguna, la primera con parecidas; si no, lo de tal cual.
+    return (
+      intentos.find(esta) ??
+      intentos.find((resultado) => resultado.estado === 'parecidas') ??
+      (intentos[0] as Resultado)
+    );
   }
 
   /** Lo escrito, en el orden en que está. */
@@ -202,26 +201,32 @@ export class Buscador {
     const sinSitio = cortes.every(
       (corte) => corte.penalizacion || (!corte.poblacion && !corte.provincia && !corte.codigoPostal),
     );
+    let demasiadasEnEspana = false;
     if (tambienEnEspana && sinSitio) {
-      const enEspana = this.#buscarEnEspana(texto, cortes.length);
-      if (enEspana) return enEspana;
+      const { resultado, demasiadas } = this.#buscarEnEspana(texto, cortes.length);
+      if (resultado) return resultado;
+      demasiadasEnEspana = demasiadas;
     }
-    return this.#elMejorCorte(base, texto, pistas, cortes);
+    const mejor = this.#elMejorCorte(base, texto, pistas, cortes);
+    // La calle existe, en demasiados sitios para elegir, y ninguna otra lectura la encuentra: que se escriba la población.
+    return demasiadasEnEspana && mejor.estado === 'ninguna' ? { ...mejor, pista: 'falta-poblacion' } : mejor;
   }
 
   /**
    * Sin ningún sitio, «calle y número»: en toda España. Si hay de 1 a 8 con ese número en sus tramos, se pregunta
    * (nunca se rellena sola: no se ha dicho dónde). `null` si hay que seguir con las lecturas forzadas.
    */
-  #buscarEnEspana(texto: string, cuantosCortes: number): Resultado | null {
+  #buscarEnEspana(texto: string, cuantosCortes: number): { resultado: Resultado | null; demasiadas: boolean } {
     const enEspana = this.#buscarCalle({ calle: texto }, true);
     if (nivelDelNumero(enEspana.puntuacion) === NUMERO_EN_SU_TRAMO) {
       if (enEspana.estado === 'encontrada' || enEspana.estado === 'elegir')
-        return paraLaApi({ ...enEspana, estado: 'elegir' });
+        return { resultado: paraLaApi({ ...enEspana, estado: 'elegir' }), demasiadas: false };
       // Existe, pero en demasiados sitios para elegir: que se escriba la población (no «no la encuentro»).
-      if (cuantosCortes === 0) return { ...paraLaApi(NINGUNA), pista: 'falta-poblacion' };
+      if (cuantosCortes === 0)
+        return { resultado: { ...paraLaApi(NINGUNA), pista: 'falta-poblacion' }, demasiadas: true };
+      return { resultado: null, demasiadas: true };
     }
-    return cuantosCortes === 0 ? paraLaApi(NINGUNA) : null;
+    return { resultado: cuantosCortes === 0 ? paraLaApi(NINGUNA) : null, demasiadas: false };
   }
 
   #elMejorCorte(base: Base, texto: string, pistas: Pistas, cortes: Corte[]): Resultado {
@@ -447,11 +452,9 @@ export class Buscador {
     if ('estado' in candidatas) return candidatas;
 
     let quedan = filtrarCandidatas(escrito, candidatas.vias);
-    // El código postal escrito descarta también: solo las vías con algún tramo en él.
-    if (codigoPostal)
-      quedan = quedan
-        .slice(0, SUGERENCIAS_A_COMPROBAR)
-        .filter((via) => base.tramos(via.id).some((tramo) => tramo.cp === codigoPostal));
+    // El código postal escrito descarta también: solo las vías con algún tramo en él (todas: si no, el total depende de
+    // si se ha escrito la población).
+    if (codigoPostal) quedan = quedan.filter((via) => base.tramos(via.id).some((tramo) => tramo.cp === codigoPostal));
     const resultados = quedan.slice(0, limite).map((via) => {
       const sitio = candidatas.sitioDe.get(via.id) ?? sitioDeLaProvincia(base, via.id, undefined);
       return sugerencia(base, via, sitio, codigoPostal ? codigoEscrito : undefined);

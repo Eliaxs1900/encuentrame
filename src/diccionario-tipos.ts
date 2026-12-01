@@ -137,12 +137,44 @@ export const tipoConMayuscula = (tipo: string): string =>
 
 /** Tipos de vía del callejero con su tilde (el INE los da en mayúsculas y sin ella). */
 const TIPOS_CON_TILDE: Readonly<Record<string, string>> = {
-  RUA: 'Rúa',
+  // Castellano.
   TRAVESIA: 'Travesía',
   POLIGONO: 'Polígono',
   URBANIZACION: 'Urbanización',
   CALLEJON: 'Callejón',
+  CASERIO: 'Caserío',
+  CASERIA: 'Casería',
+  JARDIN: 'Jardín',
+  CARACTER: 'Carácter',
+  RINCON: 'Rincón',
+  CANTON: 'Cantón',
+  AUTOVIA: 'Autovía',
+  TRANSITO: 'Tránsito',
+  TUNEL: 'Túnel',
+  MALECON: 'Malecón',
+  GALERIA: 'Galería',
+  'ESTACION CERCANIAS': 'Estación Cercanías',
+  // El INE escribe «CANADA» sin la eñe en unas pocas (y «CAÑADA» en las demás).
+  CANADA: 'Cañada',
+  // Catalán (MASIA va sin tilde: «masia»).
   PLACA: 'Plaça',
+  CAMI: 'Camí',
+  JARDI: 'Jardí',
+  URBANITZACIO: 'Urbanització',
+  RACO: 'Racó',
+  CANTO: 'Cantó',
+  ACCES: 'Accés',
+  PASSADIS: 'Passadís',
+  DEMARCACIO: 'Demarcació',
+  CIRCUMVALLACIO: 'Circumval·lació',
+  // Gallego.
+  RUA: 'Rúa',
+  CALEXON: 'Calexón',
+  XARDIN: 'Xardín',
+  // Asturiano.
+  CAMIN: 'Camín',
+  CALEYON: 'Caleyón',
+  CARRETERIN: 'Carreterín',
   // Errata del INE (TiposVia.csv) y su forma buena.
   PORLONGACION: 'Prolongación',
   PROLONGACION: 'Prolongación',

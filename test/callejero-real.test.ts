@@ -48,6 +48,27 @@ describe('con el callejero de toda España', { skip: !ruta }, () => {
     test(texto, () => assert.deepEqual(tal(texto), esperado));
   }
 
+  test('los nombres en catalán, con sus partículas y sus apóstrofos; los romanos, en mayúsculas', () => {
+    assert.deepEqual(tal('carrer de pi i margall 10 barcelona').slice(0, 2), [
+      'encontrada',
+      'Carrer de Pi i Margall, 10 · 08025 Barcelona (Barcelona)',
+    ]);
+    const lliça = callejero.sugerir({ texto: 'major', poblacion: "Lliçà d'Amunt" }).resultados[0];
+    assert.equal(lliça?.poblacion, "Lliçà d'Amunt");
+    assert.match(tal('avenida de juan xxiii 3 madrid')[1] ?? '', /Juan XXIII, 3/);
+  });
+
+  test('la calle existe en demasiados sitios: que se escriba la población, con el tipo o sin él', () => {
+    for (const texto of ['mayor 3', 'calle mayor 3'])
+      assert.deepEqual(callejero.buscarTexto(texto), { estado: 'ninguna', resultados: [], pista: 'falta-poblacion' });
+  });
+
+  test('con el código postal, las mismas sugerencias se escriba la población o no', () => {
+    const sinPoblacion = callejero.sugerir({ texto: 'ca', codigoPostal: '28013' });
+    const conPoblacion = callejero.sugerir({ texto: 'ca', codigoPostal: '28013', poblacion: 'Madrid' });
+    assert.equal(sinPoblacion.total, conPoblacion.total);
+  });
+
   test('no hay que equivocarse: sin calle reconocible, nada', () => {
     for (const texto of [
       'hola que tal',

@@ -35,7 +35,7 @@ describe('la orden «encuentrame»', () => {
     assert.equal(codigo, 0);
     const info = JSON.parse(salida);
     assert.equal(info.publicacion, '072026');
-    assert.equal(info.version, '6');
+    assert.equal(info.version, '7');
   });
 
   test('buscar: lo escrito tal cual → el resultado en JSON', () => {

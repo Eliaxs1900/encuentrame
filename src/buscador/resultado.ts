@@ -49,7 +49,11 @@ export function direccionDe(via: Via, sitio: Sitio, partes: PartesDeCalle, cp: n
     calle: escribirCalle({
       tipo,
       nombre,
-      numero: partes.numero?.toUpperCase(),
+      // La letra del portal, en mayúscula («5a» → «5A»); la «y» de «5 y 7», no.
+      numero: partes.numero?.replace(
+        /(\d\s?)(\p{Ll})$/u,
+        (_, cifras: string, letra: string) => cifras + letra.toUpperCase(),
+      ),
       sinNumero: partes.sinNumero,
       resto: partes.resto,
     }),
@@ -61,7 +65,9 @@ export function direccionDe(via: Via, sitio: Sitio, partes: PartesDeCalle, cp: n
 
 /** Sin repetir: la misma calle, el mismo código postal y la misma población, una vez. */
 export function sinRepetir(encontradas: Encontrada[]): Encontrada[] {
-  return unaPorClave(encontradas, (e) => [e.calle, e.codigoPostal, e.poblacion, e.provincia].join('|'));
+  // Sin tildes ni mayúsculas: dos que solo se distinguen en eso («Camín» y «Camin» de la Cuesta, 30, en el mismo
+  // código postal) rellenan lo mismo, y preguntar cuál sería preguntar por nada.
+  return unaPorClave(encontradas, (e) => [plegar(e.calle), e.codigoPostal, e.poblacion, e.provincia].join('|'));
 }
 
 /**

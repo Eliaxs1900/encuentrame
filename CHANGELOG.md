@@ -12,7 +12,17 @@
 - **Los signos, como se escriben:** el apóstrofo (’ ´ `), la ele geminada (l·l, la «L.L» del INE) y las siglas con
   puntos («O.N.C.E.»). El nombre bien escrito pone «d'Aro», «de l'Onze», «Brussel·les» y «ONCE»; la preposición entre
   paréntesis del INE va delante («(DE)»).
-- **Tablas v6:** cambian las claves de las calles. Hay que volver a importar (`npx encuentrame actualizar` lo hace).
+- **Los nombres, bien escritos en todas las lenguas:** las partículas catalanas, baleares y gallegas en minúscula
+  («Carrer de Pi i Margall», «Sant Vicenç dels Horts», «Lliçà d'Amunt», «Santa Eulària des Riu»), los números romanos
+  («Carlos III», «Juan XXIII») y los tipos de vía con su tilde en su lengua («Camí», «Jardín», «Caserío»).
+- **«5 y 7»** son dos portales («Calle del Arenal, 5 y 7»), no el portal «5 Y».
+- **`sugerir` con el código postal** da las mismas calles se haya escrito la población o no (antes miraba solo las 500
+  primeras).
+- **«Escribe también la población»** (`pista: 'falta-poblacion'`) sale también con el tipo de vía escrito («calle
+  mayor 3»), no solo sin él.
+- **`separarCalle`:** una palabra que empieza como un piso ya no es un piso («calle mayor 3 escalona»).
+- **Tablas v7:** cambian las claves de las calles y los nombres de los municipios. Una base de otra versión responde
+  `sin-base`: hay que volver a importarla (`npx encuentrame actualizar` lo hace).
 - **La demo:** busca la dirección entera mientras escribes (encontrada, posibles o parecidas, encima de las calles);
   al borrar la dirección se borra todo y hay un botón «Limpiar»; los ejemplos empiezan de cero; lo que rellenó el
   callejero deja de valer de pista al escribir otra dirección; y la API en código, en StackBlitz (en otra pestaña).

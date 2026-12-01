@@ -259,10 +259,11 @@ export function crearJuez(municipios) {
 // Comparar dos versiones
 
 /**
- * Las consultas para comparar dos versiones de la librería (la app, la de memoria, otra lengua…), con la API en
- * castellano: `{ operacion, argumentos }`. Una de cada 25 vías de la base (≈36.000), escrita de varias formas: con tipo
- * y número, sin tipo, en mayúsculas, con CP, sin sitio, con erratas, con pistas en los campos, por campos, solo el
- * principio (para sugerir) y con el sitio escrito en el propio texto. Las provincias, de `provincias` (código → nombre).
+ * Las consultas para comparar dos versiones de la librería (la SQLite y la del navegador, o la de otra lengua), con las
+ * consultas del contrato: `{ operacion, argumentos }`. Una de cada 25 vías de la base (51.890), escrita de doce formas
+ * (622.680 consultas): con tipo y número, sin tipo, en mayúsculas, con CP, sin sitio, con erratas, con pistas en los
+ * campos, por campos, solo el principio (para sugerir) y con el sitio escrito en el propio texto. Las provincias, de
+ * `provincias` (código → nombre).
  */
 export function* consultasDePrueba(rutaDeLaBase, provincias) {
   const base = new DatabaseSync(rutaDeLaBase, { readOnly: true });
