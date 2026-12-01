@@ -2,8 +2,9 @@
 
 [← Volver al README](../README.md)
 
-Todo sale de `encuentrame`. Las piezas que no usan nada de Node también salen de `encuentrame/calle` y
-`encuentrame/provincias`, y funcionan en el navegador.
+Todo sale de `encuentrame`. Lo que no usa nada de Node, y funciona en el navegador, sale también de
+`encuentrame/navegador` (el callejero con los datos en memoria o a trozos), `encuentrame/calle` y
+`encuentrame/provincias`.
 
 ## Buscar una dirección
 
@@ -22,6 +23,14 @@ callejero.buscarTexto('calle del arenal 5', { poblacion: 'Madrid' });
 callejero.buscar({ calle: 'Calle del Arenal, 5', poblacion: 'Madrid', codigoPostal: '28013' });
 ```
 
+Lo escrito puede ir en cualquier orden («madrid 5 calle del arenal», «2ºB calle del arenal 5 madrid»), con los signos
+como salgan (el apóstrofo, la ele geminada «l·l», las siglas con puntos) y con erratas. La calle sale bien escrita en
+su lengua («Carrer de Pi i Margall», «Carlos III»).
+
+`new Callejero(ruta, registrar)`: `registrar` recibe los avisos, una línea cada uno (no hay base, no se puede abrir); sin
+él, no se avisa. Si la base se vuelve a importar, se reabre sola; si no se puede abrir (rota o de otra versión), avisa
+una vez y no lo vuelve a intentar hasta que cambie el fichero.
+
 `buscarTexto` y `buscar` devuelven `{ estado, resultados }`:
 
 | `estado`     | Qué quiere decir                                                                | Qué hacer                       |
@@ -30,7 +39,7 @@ callejero.buscar({ calle: 'Calle del Arenal, 5', poblacion: 'Madrid', codigoPost
 | `elegir`     | De 2 a 8 posibles (la calle y la plaza Mayor; una vía con dos códigos postales) | Preguntar                       |
 | `parecidas`  | Ninguna casa tal cual, y estas se le parecen (una errata)                       | Ofrecerlas, nunca rellenar solo |
 | `ninguna`    | Nada, o más de 8 (la calle Mayor de toda una provincia)                         | Pedir más datos                 |
-| `sin-base`   | No hay base importada                                                           | Seguir sin callejero            |
+| `sin-base`   | No hay base importada, o es de otra versión de las tablas                       | Importarla (`actualizar`)       |
 
 Cada resultado es `{ calle, codigoPostal, poblacion, provincia }`. `codigoPostal` es `null` si hay varios y no se sabe
 cuál. Con `ninguna`, `pista: 'falta-poblacion'` avisa de que la calle existe, pero en demasiados sitios: hay que
@@ -39,12 +48,14 @@ escribir la población.
 ## Autocompletar mientras se escribe
 
 ```js
-callejero.sugerir({ texto: 'passeig de gr', poblacion: 'Barcelona' });
-// → { estado: 'ok', total: 36, resultados: [{ calle: 'Passeig Gracia', codigoPostal: null, poblacion: 'Barcelona', … }, …] }
+callejero.sugerir({ texto: 'calle del aren', poblacion: 'Madrid' });
+// → { estado: 'ok', total: 9, resultados: [{ calle: 'Calle Arenal', codigoPostal: '28013', poblacion: 'Madrid', … }, …] }
 ```
 
-Cada letra descarta lo que ya no puede ser. El sitio puede ir en su campo o escrito en el propio texto, al final o
-tras una coma («calle del arenal, madrid»). `sugerir` devuelve `{ estado, total, resultados }`:
+Cada letra descarta lo que ya no puede ser. Las calles salen como las escribe el INE (sin el «del» que pone la gente).
+El sitio puede ir en su campo o escrito en el propio texto: delante, al final o tras una coma («calle del arenal,
+madrid»), y también a medio escribir («calle del arenal mad»). Con el código postal, solo las calles que lo tienen. Un
+segundo argumento da cuántas como mucho (8). `sugerir` devuelve `{ estado, total, resultados }`:
 
 - `ok`;
 - `falta-sitio`, si no hay población ni provincia y lo escrito es demasiado corto para buscar en toda España;
@@ -91,7 +102,7 @@ tiene la base y cuándo se importó).
 ```js
 import { separarCalle } from 'encuentrame/calle';
 
-separarCalle('C/ Mayor 3, 2ºB'); // { tipo: 'C/', clase: 'calle', nombre: 'Mayor', numero: '3', portal: 3, resto: '2ºB' }
+separarCalle('C/ Mayor 3, 2ºB'); // { tipo: 'C/', clase: 'calle', nombre: 'Mayor', portal: 3, numero: '3', resto: '2ºB' }
 ```
 
 Desde el punto de entrada también salen:
@@ -112,8 +123,8 @@ otra copia del callejero: los datos que saca `npx encuentrame exportar` de la ba
 
 **Toda España, a trozos.** La base entera no cabe en el navegador (906.335 vías y 1,5 millones de tramos), así que se
 exporta a trozos y se descargan solo los que hacen falta: al empezar, lo común (1,2 MB comprimido: municipios, lugares
-y códigos postales), y después la provincia de la población escrita (de 0,1 a 1,4 MB) o, sin población, el trozo de
-toda España con las calles que empiezan por lo escrito.
+y códigos postales), y después la provincia de la población escrita (de 18 KB a 1,4 MB comprimida) o, sin población,
+el trozo de toda España con las calles que empiezan por lo escrito (de 50 a 110 KB).
 
 ```bash
 npx encuentrame exportar --base callejero.db --trozos datos/espana   # 280 ficheros JSON, 170 MB sin comprimir
@@ -144,24 +155,36 @@ siguen reconociendo como población, aunque sus calles no estén.
 ```js
 import { CallejeroEnMemoria } from 'encuentrame/navegador';
 
-const datos = await (await fetch('madrid-barcelona.json')).json();
+// datos.json: npx encuentrame exportar --base callejero.db --municipios 28079,08019 --salida datos.json
+const datos = await (await fetch('datos.json')).json();
 const callejero = new CallejeroEnMemoria(datos);
 ```
+
+Desde el código, lo mismo: `exportarDatos(ruta, { municipios })` devuelve los datos de una pieza y
+`exportarPorTrozos(ruta, carpeta)` escribe los trozos.
 
 ## Desde la terminal
 
 ```bash
-encuentrame importar [--salida callejero.db] [--provincia 28,08] [--zip caj_esp_MMAAAA.zip --tipos TiposVia.csv]
-encuentrame buscar   --base callejero.db "calle del arenal 5 madrid" [--cp 28013] [--poblacion Madrid]
-encuentrame sugerir  --base callejero.db "passeig de gr" --poblacion Barcelona
-encuentrame info     --base callejero.db
+encuentrame importar   [--salida callejero.db] [--provincia 28,barcelona] [--zip caj_esp_MMAAAA.zip --tipos TiposVia.csv] [--publicacion MMAAAA]
+encuentrame buscar     --base callejero.db "calle del arenal 5 madrid" [--cp 28013] [--poblacion Madrid] [--provincia Madrid]
+encuentrame sugerir    --base callejero.db "calle del aren" [--cp …] [--poblacion Madrid] [--provincia …]
+encuentrame info       --base callejero.db
 encuentrame comprobar  --base callejero.db
 encuentrame actualizar --base callejero.db
-encuentrame exportar --base callejero.db --municipios 28079,08019 --salida datos.json
-encuentrame exportar --base callejero.db --trozos datos/espana
-encuentrame servir   --base callejero.db --puerto 8787
-encuentrame consultas --base callejero.db < consultas.jsonl
+encuentrame exportar   --base callejero.db --municipios 28079,08019 --salida datos.json
+encuentrame exportar   --base callejero.db --trozos datos/espana
+encuentrame servir     --base callejero.db [--puerto 8787]
+encuentrame consultas  --base callejero.db < consultas.jsonl > respuestas.jsonl
 ```
 
-`buscar` y `sugerir` escriben el resultado en JSON. `servir` y `consultas` atienden las consultas del
-[contrato común a todas las versiones](contrato.md), por HTTP y en tanda.
+- `importar` descarga la última publicación del INE, o lee un zip ya descargado (`--zip`, con `--tipos` para los
+  nombres de los tipos de vía). `--provincia` importa solo esas, por código o por nombre.
+- `buscar` y `sugerir` escriben el resultado en JSON; `--cp`, `--poblacion` y `--provincia` son las pistas.
+- `exportar` saca los datos para el navegador: unos municipios de una pieza (sin `--salida`, por la salida estándar) o
+  toda España a trozos.
+- `servir` y `consultas` atienden las consultas del [contrato común a todas las versiones](contrato.md), por HTTP (solo
+  en `127.0.0.1`) y en tanda.
+
+Salen con 0 si todo va bien; con 1 si no hay base (con `comprobar`, si no está al día; con `actualizar`, si falla); y
+con 2 si la orden está mal escrita, diciendo qué falla (con `consultas`, si alguna línea no era una consulta).

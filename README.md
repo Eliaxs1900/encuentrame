@@ -27,9 +27,9 @@ las calles de España con sus números y sus códigos postales. Solo da por buen
 
 - **No se inventa nada.** Si duda, no elige: devuelve las posibles (la calle y la plaza Mayor) o las que se parecen,
   para que elija la persona.
-- **Está medida con toda España.** Se ha buscado cada calle de España escrita con cada forma de su tipo de vía: 5,9
-  millones de búsquedas. El 99,86 % dan justo lo esperado y solo 4 dan un código postal equivocado, las cuatro en la
-  misma calle. [Cómo se midió](docs/calidad.md).
+- **Está medida con toda España.** Se ha buscado cada calle de España con números escrita con cada forma de su tipo de
+  vía: 5,9 millones de búsquedas. El 99,86 % dan justo lo esperado y solo 4 dan un código postal equivocado, las cuatro
+  en la misma calle. [Cómo se midió](docs/calidad.md).
 - **No le pregunta a nadie.** La copia del callejero está en tu servidor, en una base SQLite, o en el navegador de quien
   escribe. Ninguna dirección sale de ahí.
 - **Es rápida.** 0,18 ms de media por búsqueda: se puede buscar a cada letra.
@@ -42,7 +42,8 @@ navegador: lo que escribes no sale de él.
 Para probar la API desde el código, **[ábrela en StackBlitz](https://stackblitz.com/github/Eliaxs1900/encuentrame/tree/main/ejemplos/stackblitz?file=main.js)**:
 escribes una dirección o cambias el código y ves lo que responde, con toda España.
 
-Para tenerla en local: `npm run build && node herramientas/servir-demo.mjs --base callejero.db`, y luego
+Para tenerla en local, en una copia del repositorio: `npm install`,
+`node src/terminal.ts importar --salida callejero.db` y `node herramientas/servir-demo.mjs --base callejero.db`; luego,
 `http://127.0.0.1:8787/demo/`.
 
 ## Empezar

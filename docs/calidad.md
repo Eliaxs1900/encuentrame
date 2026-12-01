@@ -2,12 +2,14 @@
 
 [← Volver al README](../README.md)
 
-Medido el 30-nov-2026 en un Mac (12 hilos) con la publicación del INE de julio de 2026, y repetido con las tablas v7:
-sale lo mismo.
+Medido en un Mac (12 hilos) con la publicación del INE de julio de 2026: la prueba exhaustiva, el 1-dic-2026 con las
+tablas v7; las demás, el 30-nov-2026. Cada cambio del reconocimiento se compara con la exhaustiva anterior: los falsos
+positivos no pueden subir ni ninguna búsqueda ir a peor.
 
 ## La prueba exhaustiva
 
-`herramientas/callejero-exhaustivo.mjs` escribe cada vía con tramos «`<forma> <nombre> <número>, <municipio>`»:
+`herramientas/callejero-exhaustivo.mjs` escribe cada vía con números (con tramos) «`<forma> <nombre> <número>,
+<municipio>`»:
 
 - una vez por cada forma de su tipo en el diccionario: para una CALLE, «calle», «c», «carre», «carrer», «kale»,
   «kalea», «karri», «karrica» y «rua»;
@@ -21,7 +23,7 @@ Lo esperado lo calcula mirando la base, no el código que se prueba.
 | Búsquedas                               |                    5.936.185 |
 | Aciertos                                |                  **99,86 %** |
 | Útil (la buena, o la buena para elegir) |                  **99,99 %** |
-| Fallos de verdad                        |                          846 |
+| Fallos de verdad                        |                          844 |
 | Falsos positivos (un código postal mal) | **4**, los 4 en la misma vía |
 
 Lo que queda:
@@ -29,7 +31,7 @@ Lo que queda:
 | Búsquedas | Qué                                                              | Ejemplo                                                |
 | --------: | ---------------------------------------------------------------- | ------------------------------------------------------ |
 |       228 | Tipo `CARACTER` del INE (nadie lo escribe; no es un fallo)       | «caracter El Seg, Alpera»                              |
-|       195 | Número en medio del nombre                                       | «lugar Huerta 1 del Valle, Écija»                      |
+|       193 | Número dentro del nombre                                         | «lugar Huerta 1 del Valle, Écija»                      |
 |       156 | El tipo compuesto se queda con todo el nombre                    | «camino Hondo 1, Hurones»                              |
 |       142 | Direcciones rústicas de polígono y parcela                       | «lugar Pol., 107, Parcela 93-G, Daimiel»               |
 |        46 | Otros                                                            | «calle Extramuros, San Martín de la Virgen de Moncayo» |
@@ -75,6 +77,6 @@ con 12 hilos.
 
 ## Los tests
 
-- **`npm test`:** 73 pruebas: con un trozo del callejero del INE (`test/fixtures/ine-callejero.zip`), la orden de
-  terminal y la API pública.
-- **`CALLEJERO_REAL=callejero.db npm test`:** 90 pruebas, que suman los casos reales contra toda España.
+- **`npm test`:** 117 pruebas: con un trozo del callejero del INE (`test/fixtures/ine-callejero.zip`), la orden de
+  terminal, el contrato (por HTTP y en tanda) y la API pública.
+- **`CALLEJERO_REAL=callejero.db npm test`:** 137 pruebas, que suman los casos reales contra toda España.

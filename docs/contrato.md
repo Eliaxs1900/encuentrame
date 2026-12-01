@@ -71,8 +71,13 @@ Lo que no es una consulta del contrato no se responde, y se dice por qué:
   las mismas filas: las tablas de la versión 7 están en `src/esquema.ts`.
 - **Los datos en memoria** (para el navegador o para pruebas) son un JSON con el formato de `DatosDelCallejero`
   (`src/buscador/base-en-memoria.ts`): listas compactas de municipios, vías, tramos, lugares y códigos postales. Los
-  saca `npx encuentrame exportar --base callejero.db [--municipios 28079,08019] --salida datos.json`, y cualquier
-  versión puede leerlos.
+  saca `npx encuentrame exportar --base callejero.db [--municipios 28079,08019] --salida datos.json` (sin `--salida`,
+  por la salida estándar), y cualquier versión puede leerlos.
+- **Los trozos** (toda España en el navegador) los saca `npx encuentrame exportar --base callejero.db --trozos
+  carpeta`: `comun.json` (municipios, lugares, códigos postales y el índice de los trozos de España),
+  `provincia-N.json` (las vías y los tramos de una provincia) y `espana-N.json` (todas las vías por orden de clave, de
+  4.000 en 4.000). Sus formatos son `TrozoComun` y `TrozoDeVias` (`src/buscador/base-por-trozos.ts`), y responden lo
+  mismo que la base entera.
 - **El orden cuenta:** las consultas a la base devuelven las filas en el orden de los índices de SQLite
   (`base-en-memoria.ts` explica cuál en cada caso). Una versión que lo cambie puede dar otras respuestas cuando hay
   empates o topes.
