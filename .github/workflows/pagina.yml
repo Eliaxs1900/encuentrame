@@ -6,7 +6,7 @@ name: Página
 on:
   push:
     branches: [main]
-    paths: ["demo/**", "src/**", "package.json", "package-lock.json", ".github/workflows/pagina.yml"]
+    paths: ["demo/**", "src/**", "package.json", "package-lock.json", "tsconfig*.json", ".github/workflows/pagina.yml"]
   workflow_dispatch:
 
 permissions:
@@ -59,6 +59,12 @@ jobs:
           sed -i "s|'../dist/navegador.js'|'../dist-$V/navegador.js'|; s|const PUBLICACION = 'local'|const PUBLICACION = '$V'|; s|'./trabajador.js'|'./trabajador.js?v=$V'|" sitio/demo/motores.js
           sed -i "s|from './motores.js'|from './motores.js?v=$V'|; s|from './portal.js'|from './portal.js?v=$V'|" sitio/demo/interactiva.js
           sed -i "s|href=\"estilo.css\"|href=\"estilo.css?v=$V\"|; s|src=\"pintar.js\"|src=\"pintar.js?v=$V\"|; s|src=\"interactiva.js\"|src=\"interactiva.js?v=$V\"|" sitio/demo/index.html
+          # Si algún fichero cambia y un sed deja de casar, que falle aquí y no se publique a medias.
+          for cambio in "dist-$V/navegador.js:motores.js" "PUBLICACION = '$V':motores.js" "trabajador.js?v=$V:motores.js" \
+            "motores.js?v=$V:interactiva.js" "portal.js?v=$V:interactiva.js" \
+            "estilo.css?v=$V:index.html" "pintar.js?v=$V:index.html" "interactiva.js?v=$V:index.html"; do
+            grep -qF "${cambio%:*}" "sitio/demo/${cambio##*:}" || { echo "No se ha cambiado ${cambio%:*} en ${cambio##*:}"; exit 1; }
+          done
           node src/terminal.ts exportar --base callejero.db --trozos sitio/demo/datos/espana
           # La raíz enseña la demo tal cual, sin redirigir: la misma página, con sus rutas contra demo/.
           sed 's|<head>|<head>\n<base href="demo/">|' sitio/demo/index.html > sitio/index.html

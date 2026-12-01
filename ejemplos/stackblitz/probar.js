@@ -3,17 +3,24 @@ import { abrirCallejero } from './callejero.js';
 
 const PAUSA = 150;
 const campo = document.getElementById('texto');
-const callejero = await abrirCallejero();
+const cajas = { sugerir: document.getElementById('sugerir'), buscarTexto: document.getElementById('buscarTexto') };
 let ultima = 0;
 let temporizador;
 
 async function preguntar() {
   const pregunta = ++ultima;
   const texto = campo.value;
-  const [sugerencias, direccion] = await Promise.all([callejero.sugerir({ texto }), callejero.buscarTexto(texto)]);
+  let respuestas;
+  try {
+    const callejero = await abrirCallejero();
+    const [sugerencias, direccion] = await Promise.all([callejero.sugerir({ texto }), callejero.buscarTexto(texto)]);
+    respuestas = { sugerir: JSON.stringify(sugerencias, null, 2), buscarTexto: JSON.stringify(direccion, null, 2) };
+  } catch (error) {
+    respuestas = { sugerir: `Error: ${error.message}`, buscarTexto: `Error: ${error.message}` };
+  }
   if (pregunta !== ultima) return;
-  document.getElementById('sugerir').textContent = JSON.stringify(sugerencias, null, 2);
-  document.getElementById('buscarTexto').textContent = JSON.stringify(direccion, null, 2);
+  cajas.sugerir.textContent = respuestas.sugerir;
+  cajas.buscarTexto.textContent = respuestas.buscarTexto;
 }
 
 campo.addEventListener('input', () => {

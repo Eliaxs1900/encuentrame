@@ -14,25 +14,26 @@
         <h1>«encuentrame»</h1>
         <p>Escribe una dirección de España como te salga.</p>
         <div class="ejemplos">
-          <button type="button" data-ejemplo="c/ del arneal 5, 2ºB madrid">c/ del arneal 5, 2ºB madrid</button>
-          <button type="button" data-ejemplo="mayor 3 madrid">mayor 3 madrid</button>
-          <button type="button" data-ejemplo="passeig de gracia 43 barcelona">passeig de gracia 43 barcelona</button>
+          <button type="button" disabled data-ejemplo="c/ del arneal 5, 2ºB madrid">c/ del arneal 5, 2ºB madrid</button>
+          <button type="button" disabled data-ejemplo="mayor 3 madrid">mayor 3 madrid</button>
+          <button type="button" disabled data-ejemplo="passeig de gracia 43 barcelona">passeig de gracia 43 barcelona</button>
         </div>
       </div>
     </div>
     <div class="fila-rotulo">
       <label class="rotulo" for="direccion">Dirección</label>
-      <button type="button" class="limpiar" id="limpiar">Limpiar</button>
+      <button type="button" class="limpiar" id="limpiar" disabled>Limpiar</button>
     </div>
     <input class="entrada" id="direccion" autocomplete="off" spellcheck="false" disabled
-           role="combobox" aria-autocomplete="list" aria-controls="lista-de-calles" aria-expanded="false"
+           role="combobox" aria-autocomplete="list" aria-expanded="false"
            data-1p-ignore data-lpignore="true" data-bwignore
            placeholder="calle, número, piso, población…">
-    <div class="debajo" id="debajo" aria-live="polite"></div>
+    <div class="debajo" id="debajo"></div>
+    <p class="solo-lector" id="anuncio" aria-live="polite"></p>
     <div class="campos">
-      <div><label class="rotulo" for="cp">Cód. postal</label><input class="campo" id="cp" inputmode="numeric" autocomplete="off"></div>
-      <div><label class="rotulo" for="poblacion">Población</label><input class="campo" id="poblacion" autocomplete="off"></div>
-      <div><label class="rotulo" for="provincia">Provincia</label><input class="campo" id="provincia" autocomplete="off"></div>
+      <div><label class="rotulo" for="cp">Cód. postal</label><input class="campo" id="cp" inputmode="numeric" autocomplete="off" disabled></div>
+      <div><label class="rotulo" for="poblacion">Población</label><input class="campo" id="poblacion" autocomplete="off" disabled></div>
+      <div><label class="rotulo" for="provincia">Provincia</label><input class="campo" id="provincia" autocomplete="off" disabled></div>
     </div>
     <p class="pie"><span id="motor"></span> Datos: INE, Callejero del Censo Electoral (CC BY 4.0).</p>
   </main>

@@ -1,8 +1,10 @@
 # La demo
 
 Un ejemplo de formulario con la librería: escribes una dirección de cualquier sitio de España y, mientras escribes,
-salen las calles que siguen valiendo; al elegir una, o al salir del campo si la dirección es una sola, se rellenan el
-código postal, la población y la provincia. Si hay que elegir, sale la lista con «Dejarlo como está». Los campos, la
+salen las calles que siguen valiendo y, en cuanto te paras, encima, la dirección entera si ya se encuentra (o las
+posibles, o las parecidas). Al elegir una, o al salir del campo si la dirección es una sola, se rellenan el código
+postal, la población y la provincia. Si hay que elegir, sale la lista con «Dejarlo como está» (también con el teclado:
+Esc, o el tabulador y ↩). Hasta que el callejero está cargado, los campos y los botones no se pueden usar. Los campos, la
 maquetación y el diseño son solo de la demo: cada aplicación pone los suyos. Los GIFs del README salen de esta misma
 página (`fotograma.html`), así que se ven igual.
 
@@ -21,7 +23,8 @@ La página no sabe en qué lengua está hecha la librería: le hace las consulta
 (`{ operacion, argumentos }`) y pinta las respuestas. Quién contesta lo dice la dirección:
 
 - **Sin nada:** la versión JavaScript en el propio navegador, con toda España a trozos (`datos/espana/`) en un Worker.
-  Se cambian con `?modulo=` (el módulo de la librería) y `?trozos=` (la carpeta de los trozos).
+  Se cambian con `?modulo=` (el módulo de la librería) y `?trozos=` (la carpeta de los trozos, con o sin `/` al
+  final).
 - **`?datos=datos.json`:** unos datos de una pieza (`npx encuentrame exportar --salida`), por ejemplo solo unos
   municipios.
 - **`?motor=http://127.0.0.1:8787`:** cualquier versión (Python, Java…) que atienda `POST /consulta` en esa dirección.

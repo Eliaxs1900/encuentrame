@@ -9,7 +9,7 @@
 // lengua de la librería: solo de las respuestas del contrato (docs/contrato.md).
 //
 // Es un script normal (no un módulo) para que funcione también abierto como fichero, que es como se hacen los GIFs.
-// Deja sus funciones en `globalThis.DemoEncuentrame`.
+// Deja sus funciones en `globalThis.DemoEncuentrame` (también `plegar`, que usa la página interactiva).
 (() => {
   // Los iconos, dibujados (la fuente no trae ⌘, ⌫ ni ↩, y así no se cuela ninguna fuente del sistema).
   const trazo = (d, ancho = 22) =>
@@ -78,12 +78,17 @@
     const textos = conTexto('span', '', 'textos');
     textos.append(calle, conTexto('span', sitio(direccion), 'sitio'));
     fila.append(pin, textos);
-    if (alElegir)
+    if (alElegir) {
       // Que el campo no pierda el foco (y no se busque al salir): se elige con el ratón sin soltar el campo.
       fila.addEventListener('mousedown', (evento) => {
         evento.preventDefault();
         alElegir();
       });
+      // Un clic sin ratón (un lector de pantalla) no trae `mousedown`.
+      fila.addEventListener('click', (evento) => {
+        if (evento.detail === 0) alElegir();
+      });
+    }
     return fila;
   }
 
@@ -114,7 +119,10 @@
     'falta-poblacion': () =>
       'Hay muchas calles así en España: escribe también la población (o el código postal) para encontrarla.',
     dejada: () => 'Lo he dejado como estaba.',
+    'sin-base': () =>
+      'No hay callejero que consultar: falta la base o es de otra versión, y hay que volver a importarla.',
     fallo: ({ motivo }) => `No se ha podido buscar: ${motivo}`,
+    'sin-cargar': ({ motivo }) => `No se ha podido cargar el callejero: ${motivo}`,
   };
   const tituloDeElegir = ({ parecidas, opciones }) =>
     parecidas
@@ -131,12 +139,15 @@
         ? 'Tal cual no está; se parecen'
         : `Hay ${resultados.length} posibles`;
 
-  /** La lista de opciones, con su rol para el lector de pantalla (`filas` corta la lista en los GIFs). */
-  function lista(direcciones, filas, crear, id = 'lista-de-calles') {
+  /**
+   * La lista de opciones, con su rol y su nombre para el lector de pantalla (`filas` corta la lista en los GIFs). El
+   * `id` lo enlaza con el campo (`aria-controls`).
+   */
+  function lista(direcciones, filas, crear, { id, nombre }) {
     const caja = conTexto('div', '', 'lista');
     caja.id = id;
     caja.setAttribute('role', 'listbox');
-    caja.setAttribute('aria-label', 'Calles que coinciden');
+    caja.setAttribute('aria-label', nombre);
     direcciones.slice(0, filas).forEach((direccion, i) => {
       caja.append(crear(direccion, i));
     });
@@ -166,7 +177,7 @@
                 activa: i === sugerencias?.activa,
                 alElegir: acciones && (() => acciones.elegirDireccion(i)),
               }),
-            'lista-de-direcciones',
+            { id: 'lista-de-direcciones', nombre: tituloDeDirecciones(direcciones) },
           ),
         );
       }
@@ -176,7 +187,7 @@
         tarjeta.append(
           conTexto(
             'p',
-            `Ninguna calle del callejero (España) coincide con lo escrito. Al salir del campo se busca la dirección entera y, si hay alguna parecida, se ofrece.${fuera}`,
+            `Ninguna calle del callejero${alcance ? '' : ' (España)'} coincide con lo escrito. Al salir del campo se busca la dirección entera y, si hay alguna parecida, se ofrece.${fuera}`,
             'nota',
           ),
         );
@@ -184,12 +195,16 @@
         tarjeta.append(conTexto('p', 'Calles', 'titulo'));
       if (sugerencias?.abierta && sugerencias.items.length > 0)
         tarjeta.append(
-          lista(sugerencias.items, filas, (direccion, i) =>
-            opcion(direccion, {
-              activa: i + enteras === sugerencias.activa,
-              escrito: sugerencias.escrito ?? '',
-              alElegir: acciones && (() => acciones.elegirSugerencia(i)),
-            }),
+          lista(
+            sugerencias.items,
+            filas,
+            (direccion, i) =>
+              opcion(direccion, {
+                activa: i + enteras === sugerencias.activa,
+                escrito: sugerencias.escrito ?? '',
+                alElegir: acciones && (() => acciones.elegirSugerencia(i)),
+              }),
+            { id: 'lista-de-calles', nombre: 'Calles que coinciden' },
           ),
         );
       const mas = sugerencias?.abierta ? sugerencias.total - Math.min(sugerencias.items.length, filas) : 0;
@@ -202,21 +217,28 @@
       const tarjeta = conTexto('div', '', 'desplegable');
       tarjeta.append(conTexto('p', tituloDeElegir(busqueda), 'titulo'));
       tarjeta.append(
-        lista(busqueda.opciones, filas, (direccion, i) =>
-          opcion(direccion, {
-            activa: i === busqueda.activa,
-            alElegir: acciones && (() => acciones.elegirOpcion(i)),
-          }),
+        lista(
+          busqueda.opciones,
+          filas,
+          (direccion, i) =>
+            opcion(direccion, {
+              activa: i === busqueda.activa,
+              alElegir: acciones && (() => acciones.elegirOpcion(i)),
+            }),
+          { id: 'lista-de-opciones', nombre: tituloDeElegir(busqueda) },
         ),
       );
       const pie = conTexto('div', '', 'pie-de-lista');
       const dejar = conTexto(acciones ? 'button' : 'span', 'Dejarlo como está', 'dejar');
       if (acciones) {
         dejar.type = 'button';
-        // Como las opciones: al pulsar, sin quitarle el foco al campo.
+        // Como las opciones: al pulsar, sin quitarle el foco al campo; con el teclado (↩ o espacio), con su clic.
         dejar.addEventListener('mousedown', (evento) => {
           evento.preventDefault();
           acciones.dejar();
+        });
+        dejar.addEventListener('click', (evento) => {
+          if (evento.detail === 0) acciones.dejar();
         });
       }
       pie.append(dejar);
@@ -226,7 +248,6 @@
     }
     if (busqueda.tipo === 'encontrada' || busqueda.tipo === 'elegida') {
       const linea = conTexto('p', '', 'encontrada');
-      linea.setAttribute('role', 'status');
       linea.innerHTML = PIN;
       const que = busqueda.tipo === 'encontrada' ? 'Dirección encontrada' : 'Dirección elegida';
       linea.append(conTexto('span', `${que}: ${busqueda.direccion.calle} · ${sitio(busqueda.direccion)}`));
@@ -237,9 +258,7 @@
     }
     const aviso = AVISOS[busqueda.tipo];
     if (!aviso) return;
-    const parrafo = conTexto('p', aviso(busqueda) + (busqueda.tipo === 'ninguna' ? fuera : ''), 'aviso');
-    parrafo.setAttribute('role', 'status');
-    debajo.append(parrafo);
+    debajo.append(conTexto('p', aviso(busqueda) + (busqueda.tipo === 'ninguna' ? fuera : ''), 'aviso'));
   }
 
   /** Los campos que se rellenan: cajas en los GIFs o campos de verdad en la página interactiva. */
@@ -253,5 +272,5 @@
     }
   }
 
-  globalThis.DemoEncuentrame = { pintarObjetivo, pintarEntrada, pintarDebajo, pintarCampos };
+  globalThis.DemoEncuentrame = { pintarObjetivo, pintarEntrada, pintarDebajo, pintarCampos, plegar };
 })();

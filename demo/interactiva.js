@@ -1,24 +1,26 @@
 // La demo interactiva. Los campos se portan como los de dirección de un formulario de verdad:
 //
 // - Mientras escribes en «Dirección», debajo, las calles que siguen valiendo (`sugerir`) y, en cuanto te paras un
-//   momento, la dirección entera si ya se encuentra, o las posibles, o las parecidas (`buscarTexto`).
-// - Las calles (`sugerir`). La lista se filtra al
-//   momento con lo que ya había y se pone al día con la respuesta; si lo último escrito ya no casa con ninguna, se ven
-//   las de antes con un aviso, y si no hay ninguna, lo dice. ↓ ↑ para moverse, ↩ o clic para elegir, Esc para cerrar.
-// - Al elegir, la calle pasa al campo con «, » para el número (o con el que ya habías escrito) y se rellenan la
-//   población, la provincia y el código postal (si la calle tiene uno solo).
+//   momento, encima de ellas la dirección entera si ya se encuentra, o las posibles, o las parecidas (`buscarTexto`).
+// - Las calles se filtran al momento con lo que ya había y se ponen al día con la respuesta; si lo último escrito ya no
+//   casa con ninguna, se ven las de antes con un aviso, y si no hay ninguna, lo dice. ↓ ↑ para moverse, ↩ o clic para
+//   elegir, Esc para cerrar.
+// - Al elegir, la calle (o la dirección sin número) pasa al campo con «, » para el número (o con el que ya habías
+//   escrito) y se rellenan la población, la provincia y el código postal (si la calle tiene uno solo).
 // - Al salir del campo, o con ↩ sin nada marcado, se busca la dirección entera (`buscarTexto`), con lo que haya en los
 //   otros campos como pista: encontrada, a elegir («Dejarlo como está» siempre a mano), parecidas o por qué no está.
 // - Código postal, población y provincia son campos de verdad: lo que escribas en ellos sirve de pista.
-// Se ve igual que los GIFs (pintar.js).
+// Se ve igual que los GIFs (pintar.js). Hasta que el callejero está cargado, los campos y los botones no se pueden usar.
 import { elegirMotor } from './motores.js';
-import { numeroEscrito } from './portal.js';
+import { conNumero, numeroEscrito } from './portal.js';
 
-const { pintarDebajo, pintarCampos } = globalThis.DemoEncuentrame;
+const { pintarDebajo, pintarCampos, plegar } = globalThis.DemoEncuentrame;
 const porId = (id) => document.getElementById(id);
 const entrada = porId('direccion');
 const debajo = porId('debajo');
+const anuncio = porId('anuncio');
 const cajas = { codigoPostal: porId('cp'), poblacion: porId('poblacion'), provincia: porId('provincia') };
+const botones = [porId('limpiar'), ...document.querySelectorAll('[data-ejemplo]')];
 
 /** La pausa entre letras antes de preguntar. */
 const PAUSA = 120;
@@ -28,6 +30,10 @@ const LENTO = 300;
 const PAUSA_DIRECCION = 350;
 /** Cuántas respuestas de sugerencias se guardan (al borrar se vuelve a ellas sin preguntar). */
 const GUARDADAS = 60;
+/** Con menos letras no se sugieren calles. */
+const LETRAS_PARA_SUGERIR = 2;
+/** Con menos letras no se busca la dirección entera mientras se escribe. */
+const LETRAS_PARA_BUSCAR = 3;
 
 const sinSugerencias = () => ({
   abierta: false,
@@ -61,12 +67,29 @@ function pintar() {
   const abierta = sugerencias.abierta || direccionesVivas().length > 0 || busqueda?.tipo === 'elegir';
   entrada.setAttribute('aria-expanded', String(abierta));
   pintarDebajo(debajo, estado, { elegirDireccion, elegirSugerencia, elegirOpcion, dejar });
+  const listas = [...debajo.querySelectorAll('[role="listbox"]')].map((lista) => lista.id);
+  if (listas.length > 0) entrada.setAttribute('aria-controls', listas.join(' '));
+  else entrada.removeAttribute('aria-controls');
   const activa = debajo.querySelector('.opcion.activa');
   if (activa) {
     entrada.setAttribute('aria-activedescendant', activa.id);
     activa.scrollIntoView({ block: 'nearest' });
   } else entrada.removeAttribute('aria-activedescendant');
   pintarCampos(cajas, estado.campos, estado.rellenos);
+  anunciar();
+}
+
+/**
+ * Para el lector de pantalla, lo que ha cambiado debajo en una frase (la región viva solo cambia cuando cambia la
+ * frase): lo que dice el callejero de la dirección, el título de la lista o cuántas calles coinciden.
+ */
+function anunciar() {
+  const aviso = debajo.querySelector('.encontrada, .aviso, .titulo')?.textContent ?? '';
+  const { abierta, total, vacia } = estado.sugerencias;
+  const calles =
+    abierta && !vacia && total > 0 ? `${total === 1 ? '1 calle coincide' : `${total} calles coinciden`}` : '';
+  const frase = [aviso, calles].filter(Boolean).join('. ');
+  if (anuncio.textContent !== frase) anuncio.textContent = frase;
 }
 
 /** Las pistas: lo que haya en los otros campos. */
@@ -77,14 +100,6 @@ const pistas = () =>
       .filter(([, valor]) => valor !== ''),
   );
 
-// Como la librería: sin tildes ni mayúsculas, la ele geminada como «ll» y las siglas sin puntos.
-const plegar = (texto) =>
-  texto
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/l[.·•‧]l|ŀl/g, 'll')
-    .replace(/(?<![\p{L}\p{N}])(?:\p{L}\.){2,}/gu, (sigla) => sigla.replaceAll('.', ''));
 const palabras = (texto) =>
   plegar(texto)
     .replace(/[^\p{L} ]/gu, ' ')
@@ -112,6 +127,8 @@ let mostradas = [];
 /** La consulta que falta por hacer (solo la última) y si hay una en camino: una cada vez. */
 let pedida = null;
 let enCamino = false;
+/** Cambia cada vez que se cierran las sugerencias: la respuesta que llega después ya no se enseña. */
+let vueltaDeSugerencias = 0;
 /** La calle recién elegida: mientras se escribe el número detrás, la lista no se vuelve a abrir. */
 let elegida = '';
 let temporizador;
@@ -149,6 +166,7 @@ function cerrarSugerencias() {
   clearTimeout(temporizador);
   clearTimeout(temporizadorDireccion);
   ultimaViva++;
+  vueltaDeSugerencias++;
   estado.direcciones = null;
   pedida = null;
   estado.sugerencias = { ...estado.sugerencias, abierta: false, activa: -1 };
@@ -179,12 +197,15 @@ async function enviar() {
   const guardada = guardadas.get(clave);
   if (guardada) return mostrar(consulta.texto, guardada.respuesta);
   enCamino = true;
+  const vuelta = vueltaDeSugerencias;
   try {
     const respuesta = await motor.consulta({ operacion: 'sugerir', argumentos: [consulta] });
     guardadas.set(clave, { consulta, respuesta });
+    // La más antigua fuera (el Map guarda el orden en que entraron).
     if (guardadas.size > GUARDADAS) guardadas.delete(guardadas.keys().next().value);
-    // Si ya se ha escrito otra cosa, se pide eso y esto no se pinta.
-    if (!pedida) mostrar(consulta.texto, respuesta);
+    // Si ya se ha escrito otra cosa, se pide eso y esto no se pinta; si se han cerrado (se ha elegido, se ha salido o
+    // se ha borrado todo), tampoco.
+    if (!pedida && vuelta === vueltaDeSugerencias) mostrar(consulta.texto, respuesta);
   } catch {
     // Se queda la lista que hubiera: se puede seguir escribiendo y buscar al salir.
   } finally {
@@ -234,9 +255,10 @@ function alEscribir() {
   const texto = entrada.value;
   // Borrada la dirección entera, se borra todo.
   if (texto === '') return limpiar();
-  if (texto.trim().length >= 3) temporizadorDireccion = setTimeout(() => buscarMientrasEscribe(texto), PAUSA_DIRECCION);
+  if (texto.trim().length >= LETRAS_PARA_BUSCAR)
+    temporizadorDireccion = setTimeout(() => buscarMientrasEscribe(texto), PAUSA_DIRECCION);
   const recienElegida = elegida.trim().replace(/,$/, '');
-  if (texto.trim().length < 2) {
+  if (texto.trim().length < LETRAS_PARA_SUGERIR) {
     // Sin nada escrito, no queda nada que enseñar: lo siguiente que se escriba empieza de cero.
     cerrarSugerencias();
     estado.sugerencias = sinSugerencias();
@@ -316,10 +338,13 @@ let ultimaBusqueda = 0;
 let ultimaConsulta = '';
 
 async function buscar() {
+  const habiaLista = estado.sugerencias.abierta || estado.direcciones !== null;
   cerrarSugerencias();
   const texto = entrada.value.trim();
   const consulta = JSON.stringify([texto, pistas()]);
-  if (!texto || consulta === ultimaConsulta) return pintar();
+  // Ya buscada: solo se cierra lo que hubiera abierto (sin repintar si no hay nada, para no quitarle el foco a
+  // «Dejarlo como está» al llegar a él con el tabulador).
+  if (!texto || consulta === ultimaConsulta) return habiaLista ? pintar() : undefined;
   ultimaConsulta = consulta;
   const pregunta = ++ultimaBusqueda;
   const lento = setTimeout(() => {
@@ -348,7 +373,11 @@ async function buscar() {
       parecidas: respuesta.estado === 'parecidas',
       activa: -1,
     };
-  else if (respuesta.estado === 'fallo') estado.busqueda = { tipo: 'fallo', motivo: respuesta.motivo };
+  else if (respuesta.estado === 'fallo') {
+    estado.busqueda = { tipo: 'fallo', motivo: respuesta.motivo };
+    // Que se pueda volver a intentar con lo mismo.
+    ultimaConsulta = '';
+  } else if (respuesta.estado === 'sin-base') estado.busqueda = { tipo: 'sin-base' };
   else estado.busqueda = { tipo: respuesta.pista === 'falta-poblacion' ? 'falta-poblacion' : 'ninguna' };
   pintar();
 }
@@ -362,34 +391,46 @@ function rellenar(direccion) {
   }
 }
 
-/** Una dirección entera de la lista de mientras se escribe: va al campo y se rellena todo. */
+/**
+ * Una dirección de una lista, al campo, y todo relleno (`tipo`: lo que se dice de ella, encontrada o elegida). Sin
+ * número, como una calle: con «, » para escribirlo detrás, y aún no se da por buena.
+ */
+function ponerDireccion(direccion, tipo) {
+  rellenar(direccion);
+  const sinNumero = !conNumero(direccion.calle);
+  entrada.value = sinNumero ? `${direccion.calle}, ` : direccion.calle;
+  elegida = entrada.value;
+  if (sinNumero) {
+    estado.busqueda = null;
+    entrada.setSelectionRange(entrada.value.length, entrada.value.length);
+  } else {
+    estado.busqueda = { tipo, direccion };
+    ultimaConsulta = JSON.stringify([entrada.value.trim(), pistas()]);
+  }
+  pintar();
+}
+
+/** Una dirección entera de la lista de mientras se escribe. */
 function elegirDireccion(indice) {
   const { tipo, resultados } = estado.direcciones ?? {};
   const direccion = resultados?.[indice];
   if (!direccion) return;
   cerrarSugerencias();
-  entrada.value = direccion.calle;
-  elegida = entrada.value;
-  rellenar(direccion);
-  estado.busqueda = { tipo: tipo === 'encontrada' ? 'encontrada' : 'elegida', direccion };
-  ultimaConsulta = JSON.stringify([entrada.value.trim(), pistas()]);
-  pintar();
+  ponerDireccion(direccion, tipo === 'encontrada' ? 'encontrada' : 'elegida');
 }
 
+/** Una de las posibles (o parecidas) de la dirección buscada. */
 function elegirOpcion(indice) {
   const direccion = estado.busqueda?.opciones?.[indice];
-  if (!direccion) return;
-  entrada.value = direccion.calle;
-  elegida = entrada.value;
-  rellenar(direccion);
-  estado.busqueda = { tipo: 'elegida', direccion };
-  ultimaConsulta = JSON.stringify([entrada.value.trim(), pistas()]);
-  pintar();
+  if (direccion) ponerDireccion(direccion, 'elegida');
 }
 
 function dejar() {
+  const desdeElBoton = document.activeElement?.classList.contains('dejar');
   estado.busqueda = { tipo: 'dejada' };
   pintar();
+  // El botón ya no está: el foco vuelve al campo.
+  if (desdeElBoton) entrada.focus();
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -456,6 +497,10 @@ for (const [campo, caja] of Object.entries(cajas)) {
   });
 }
 porId('limpiar').addEventListener('click', limpiar);
+// Al pulsar en la lista (un título, una nota, la barra de desplazamiento), el campo no pierde el foco ni se busca.
+debajo.addEventListener('mousedown', (evento) => {
+  if (evento.target.closest('.desplegable')) evento.preventDefault();
+});
 // Un ejemplo empieza de cero: borra lo que hubiera, lo escribe y busca la dirección entera (se rellenan los campos o
 // salen las posibles).
 for (const boton of document.querySelectorAll('[data-ejemplo]')) {
@@ -475,6 +520,7 @@ try {
   estado.busqueda = null;
   porId('motor').textContent = `Busca ${motor.nombre}.`;
   entrada.disabled = false;
+  for (const control of [...Object.values(cajas), ...botones]) control.disabled = false;
   entrada.addEventListener('input', alEscribir);
   entrada.addEventListener('compositionstart', () => {
     componiendo = true;
@@ -487,6 +533,6 @@ try {
   entrada.addEventListener('blur', buscar);
   entrada.focus();
 } catch (error) {
-  estado.busqueda = { tipo: 'fallo', motivo: error.message };
+  estado.busqueda = { tipo: 'sin-cargar', motivo: error.message };
 }
 pintar();

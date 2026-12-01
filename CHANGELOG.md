@@ -37,6 +37,15 @@
 - **La demo:** busca la dirección entera mientras escribes (encontrada, posibles o parecidas, encima de las calles);
   al borrar la dirección se borra todo y hay un botón «Limpiar»; los ejemplos empiezan de cero; lo que rellenó el
   callejero deja de valer de pista al escribir otra dirección; y la API en código, en StackBlitz (en otra pestaña).
+- **La demo, más firme:** una respuesta de `sugerir` que llega tarde ya no vuelve a abrir la lista cerrada; tras un
+  fallo se puede volver a buscar lo mismo; hasta que carga el callejero, los campos y los botones esperan, y si no
+  carga lo dice («No se ha podido cargar el callejero»); con una base de otra versión, también. Al elegir una dirección
+  sin número queda «, » para escribirlo detrás (antes se pegaba: «C/ del Arenal5»). Pulsar en la lista no le quita el
+  foco al campo; «Dejarlo como está» va también con el teclado; para el lector de pantalla, cada lista con su nombre y
+  una sola región viva. `?trozos=` vale sin la barra final. Los GIFs, rehechos con la dirección entera mientras se
+  escribe.
+- **StackBlitz:** cada consulta enseña la llamada entera (`callejero.buscarTexto("…")`) y su error si falla; los trozos
+  ya no se mezclan entre dos publicaciones de la página.
 
 ## 0.0.1 (1-dic-2026)
 
