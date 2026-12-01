@@ -39,8 +39,8 @@ las calles de España con sus números y sus códigos postales. Solo da por buen
 **[Pruébala aquí](https://eliaxs1900.github.io/encuentrame/demo/)** con cualquier calle de España. Funciona en tu
 navegador: lo que escribes no sale de él.
 
-Para probar la API desde el código, **[ábrela en StackBlitz](https://eliaxs1900.github.io/encuentrame/demo/#codigo)**,
-debajo de la demo: escribes una dirección o cambias el código y ves lo que responde, con toda España.
+Para probar la API desde el código, **[ábrela en StackBlitz](https://stackblitz.com/github/Eliaxs1900/encuentrame/tree/main/ejemplos/stackblitz?file=main.js)**:
+escribes una dirección o cambias el código y ves lo que responde, con toda España.
 
 Para tenerla en local: `npm run build && node herramientas/servir-demo.mjs --base callejero.db`, y luego
 `http://127.0.0.1:8787/demo/`.
