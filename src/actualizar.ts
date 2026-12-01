@@ -111,7 +111,7 @@ export async function actualizarSiToca(
   } catch (error) {
     const motivo = error instanceof Error ? error.message : String(error);
     ultimo = { cuando: new Date(ahora()).toISOString(), motivo };
-    registrar(`callejero: no se ha podido actualizar (se queda el que había; se reintenta mañana): ${motivo}`);
+    registrar(`callejero: no se ha podido actualizar (se queda el que había): ${motivo}`);
     return 'fallido';
   }
 }
@@ -133,9 +133,13 @@ export function empezarActualizaciones(
   const comprobar = () => {
     if (enMarcha || !tocaMirar(infoDeLaBase(ruta), ahora())) return;
     enMarcha = true;
-    actualizarSiToca(ruta, { registrar }).finally(() => {
-      enMarcha = false;
-    });
+    actualizarSiToca(ruta, { registrar })
+      .then((resultado) => {
+        if (resultado === 'fallido') registrar('callejero: se vuelve a intentar mañana');
+      })
+      .finally(() => {
+        enMarcha = false;
+      });
   };
   const primera = setTimeout(comprobar, PRIMERA_COMPROBACION);
   primera.unref();

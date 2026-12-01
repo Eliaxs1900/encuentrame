@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, test } from 'node:test';
 import { Callejero } from '../src/buscador/callejero.ts';
 import { separarCalle } from '../src/calle.ts';
 import { tipoParaMostrar } from '../src/diccionario-tipos.ts';
-import { importarZip } from '../src/importar.ts';
+import { construirCallejero, importarZip } from '../src/importar.ts';
 import { claveDeCalle, claveDeLugar, conTildesDe, nombreBienEscrito, nombreDeMunicipio } from '../src/nombres.ts';
 import type { Consulta } from '../src/tipos.ts';
 import { cortesPosibles, type Pistas } from '../src/trocear.ts';
@@ -109,6 +110,36 @@ describe('importar el callejero del INE', () => {
     assert.ok(informe.tramos > 0);
   });
 
+  test('si falla a medias, borra el .tmp y la base anterior se queda como estaba', async () => {
+    const salida = join(carpeta, 'a-medias.db');
+    writeFileSync(salida, 'la anterior');
+    async function* cortada(): AsyncGenerator<string> {
+      yield '';
+      throw new Error('se cortó la descarga');
+    }
+    const fuentes = { unidadesPoblacionales: cortada(), vias: cortada(), tramos: cortada(), tipos: new Map() };
+    await assert.rejects(construirCallejero(fuentes, salida, { publicacion: '072026' }), /se cortó la descarga/);
+    assert.equal(existsSync(`${salida}.tmp`), false);
+    assert.equal(readFileSync(salida, 'utf8'), 'la anterior');
+  });
+
+  test('una base que no se puede abrir avisa una vez, hasta que el fichero cambia', () => {
+    const vieja = join(carpeta, 'de-otra-version.db');
+    copyFileSync(ruta, vieja);
+    const db = new DatabaseSync(vieja);
+    db.exec("UPDATE meta SET valor = '4' WHERE clave = 'version'");
+    db.close();
+    const avisos: string[] = [];
+    const callejero = new Callejero(vieja, (linea) => avisos.push(linea));
+    for (let i = 0; i < 3; i++) assert.equal(callejero.buscarTexto('calle del arenal 5 madrid').estado, 'sin-base');
+    assert.equal(avisos.length, 1);
+    assert.match(avisos[0] ?? '', /no se puede abrir la base/);
+    // Otro fichero (se ha vuelto a importar): se intenta otra vez.
+    utimesSync(vieja, new Date(), new Date(Date.now() + 60_000));
+    callejero.buscarTexto('calle del arenal 5 madrid');
+    assert.equal(avisos.length, 2);
+  });
+
   test('nombres de municipio como se escriben', () => {
     assert.equal(nombreDeMunicipio('CORUÑA (A)'), 'A Coruña');
     assert.equal(nombreDeMunicipio('ESCORIAL (EL)'), 'El Escorial');
@@ -121,6 +152,13 @@ describe('importar el callejero del INE', () => {
 });
 
 describe('callejero (en local, con el del INE)', () => {
+  test('sugerir con un límite negativo no da ninguna (no «todas menos las últimas»)', () => {
+    const callejero = new Callejero(ruta);
+    const todas = callejero.sugerir({ texto: 'are', poblacion: 'Madrid' });
+    assert.ok(todas.resultados.length > 0);
+    assert.deepEqual(callejero.sugerir({ texto: 'are', poblacion: 'Madrid' }, -1), { ...todas, resultados: [] });
+  });
+
   test('«calle del arenal, 5 madrid»: una sola, con su código postal', () => {
     assert.deepEqual(buscarPegada(new Callejero(ruta), 'calle del arenal, 5 madrid'), {
       estado: 'encontrada',

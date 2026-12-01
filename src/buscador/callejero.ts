@@ -1,7 +1,8 @@
 /**
  * El callejero en Node: la búsqueda (`buscador.ts`) con la base SQLite importada (`npx encuentrame importar`). Todo en
  * local: ninguna dirección sale de la máquina. Si la base se vuelve a importar (cambia la fecha del fichero), se reabre
- * sola.
+ * sola. Si no se puede abrir (está rota o es de otra versión de las tablas), avisa una vez y no lo vuelve a intentar
+ * hasta que el fichero cambie.
  */
 import { statSync } from 'node:fs';
 import type { Base } from './base.ts';
@@ -19,6 +20,8 @@ export class Callejero extends Buscador {
 function baseDelFichero(ruta: string | null, registrar: (linea: string) => void): OrigenDeLaBase {
   let base: Base | null = null;
   let faltaAvisada = false;
+  /** La fecha del fichero que no se pudo abrir: hasta que cambie, ni se reintenta ni se vuelve a avisar. */
+  let fechaQueFallo: number | null = null;
   const cerrar = () => {
     base?.cerrar();
     base = null;
@@ -42,11 +45,14 @@ function baseDelFichero(ruta: string | null, registrar: (linea: string) => void)
     }
     if (base?.fecha === fecha) return base;
     cerrar();
+    if (fecha === fechaQueFallo) return null;
     try {
       base = abrirBase(ruta, fecha);
       faltaAvisada = false;
+      fechaQueFallo = null;
       return base;
     } catch (error) {
+      fechaQueFallo = fecha;
       registrar(`callejero: no se puede abrir la base (${error instanceof Error ? error.message : error})`);
       return null;
     }

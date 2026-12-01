@@ -68,6 +68,41 @@ describe('la orden «encuentrame»', () => {
     assert.deepEqual(JSON.parse(salida), { disponible: false });
   });
 
+  test('importar --provincia acepta el nombre o el código', () => {
+    const solo = join(carpeta, 'solo-madrid.db');
+    const { codigo } = ejecutar(
+      'importar',
+      '--zip',
+      ZIP,
+      '--publicacion',
+      '072026',
+      '--salida',
+      solo,
+      '--provincia',
+      'madrid',
+    );
+    assert.equal(codigo, 0);
+    assert.equal(JSON.parse(ejecutar('info', '--base', solo).salida).provincias, '28');
+  });
+
+  test('una opción sin valor o con un valor que no vale: dice cuál, el uso, y sale con 2', () => {
+    const malas: [string[], RegExp][] = [
+      [['buscar', '--base', '--cp', '28013', 'calle mayor 3'], /falta el valor de --base/],
+      [['buscar', 'calle mayor 3', '--base'], /falta el valor de --base/],
+      [['servir', '--base', base, '--puerto', 'ocho'], /--puerto: «ocho» no es un puerto/],
+      [['servir', '--base', base, '--puerto', '70000'], /--puerto: «70000» no es un puerto/],
+      [['exportar', '--base', base, '--municipios', 'madrid'], /--municipios: «madrid» no es un código/],
+      [['importar', '--provincia', 'narnia'], /--provincia: no hay ninguna «narnia»/],
+      [['importar', '--provincia', '99'], /--provincia: no hay ninguna «99»/],
+    ];
+    for (const [argumentos, motivo] of malas) {
+      const { codigo, errores } = ejecutar(...argumentos);
+      assert.equal(codigo, 2, argumentos.join(' '));
+      assert.match(errores, motivo, argumentos.join(' '));
+      assert.match(errores, /\nUso:/);
+    }
+  });
+
   test('sin --base, sin texto o con una orden que no existe: el uso, y sale con 2', () => {
     const malas = [['buscar', 'calle mayor 3'], ['buscar', '--base', base], ['borrar', '--base', base], []];
     for (const argumentos of malas) {

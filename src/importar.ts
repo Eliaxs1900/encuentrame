@@ -53,7 +53,10 @@ export type InfoDeLaBase = { publicacion: string; importada: string; provincias:
 
 type Fetcher = typeof fetch;
 
-/** Escribe la base del callejero en `salida` (primero en `salida.tmp`). */
+/**
+ * Escribe la base del callejero en `salida`: primero en `salida.tmp` y, si sale entera, la cambia por la que hubiera.
+ * Si algo falla a medias, borra el `.tmp` y la base anterior se queda como estaba.
+ */
 export async function construirCallejero(
   fuentes: FuentesDelINE,
   salida: string,
@@ -64,34 +67,37 @@ export async function construirCallejero(
   rmSync(temporal, { force: true });
   mkdirSync(dirname(salida), { recursive: true });
   const db = new DatabaseSync(temporal);
-  db.exec(CREAR_TABLAS);
-  const interesa = (linea: string) => linea.length > 5 && (!provincias || provincias.has(provinciaDeLaLinea(linea)));
-  db.exec('BEGIN');
-  const { municipios, lugaresDeCadaUnidad } = await guardarMunicipiosYLugares(
-    db,
-    fuentes.unidadesPoblacionales,
-    interesa,
-  );
-  const vias = await guardarVias(db, fuentes.vias, fuentes.tipos, interesa);
-  const tramos = await guardarTramos(db, fuentes.tramos, lugaresDeCadaUnidad, interesa);
-  db.exec(TERMINAR_TABLAS);
-  guardarMeta(db, { publicacion, provincias, importada: ahora() });
-  db.exec('COMMIT');
-  if (municipios === 0 || vias < Math.max(1, viasMinimas) || tramos === 0) {
+  try {
+    db.exec(CREAR_TABLAS);
+    const interesa = (linea: string) => linea.length > 5 && (!provincias || provincias.has(provinciaDeLaLinea(linea)));
+    db.exec('BEGIN');
+    const { municipios, lugaresDeCadaUnidad } = await guardarMunicipiosYLugares(
+      db,
+      fuentes.unidadesPoblacionales,
+      interesa,
+    );
+    const vias = await guardarVias(db, fuentes.vias, fuentes.tipos, interesa);
+    const tramos = await guardarTramos(db, fuentes.tramos, lugaresDeCadaUnidad, interesa);
+    db.exec(TERMINAR_TABLAS);
+    guardarMeta(db, { publicacion, provincias, importada: ahora() });
+    db.exec('COMMIT');
+    if (municipios === 0 || vias < Math.max(1, viasMinimas) || tramos === 0)
+      throw new Error(`El callejero no está entero (${vias} vías): se queda la base anterior`);
+    db.exec(INDEXAR_Y_COMPACTAR);
     db.close();
+    renameSync(temporal, salida);
+    return {
+      municipios,
+      vias,
+      tramos,
+      bytes: statSync(salida).size,
+      milisegundos: Math.round(performance.now() - empezo),
+    };
+  } catch (error) {
+    if (db.isOpen) db.close();
     rmSync(temporal, { force: true });
-    throw new Error(`El callejero no está entero (${vias} vías): se queda la base anterior`);
+    throw error;
   }
-  db.exec(INDEXAR_Y_COMPACTAR);
-  db.close();
-  renameSync(temporal, salida);
-  return {
-    municipios,
-    vias,
-    tramos,
-    bytes: statSync(salida).size,
-    milisegundos: Math.round(performance.now() - empezo),
-  };
 }
 
 /** Los municipios y sus lugares (entidades y núcleos). Devuelve cuántos municipios y los lugares de cada unidad. */

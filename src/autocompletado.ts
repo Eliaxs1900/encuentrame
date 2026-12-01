@@ -9,7 +9,7 @@
  * Sin mayúsculas ni tildes que importen («LAS H» = «las h» = «Lás h»). El tipo de vía escrito («C/», «Avda.») no
  * descarta (la gente no sabe si es calle o plaza): solo ordena.
  *
- * Hay tres niveles, y solo se enseña el mejor que tenga algo:
+ * Hay tres niveles. Se enseñan juntos el 0 y el 1 (primero las del 0); las del 2, solo si no hay ninguna de los otros:
  * 0. el nombre como se dice empieza por lo escrito («las h» → «Las Huertas»);
  * 1. sin artículos ni preposiciones, la clave empieza por lo escrito («huertas» → «Las Huertas»; «puerta sol» →
  *    «Puerta del Sol»), si el artículo escrito no es otro;

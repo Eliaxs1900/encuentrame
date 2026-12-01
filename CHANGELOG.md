@@ -23,6 +23,17 @@
 - **`separarCalle`:** una palabra que empieza como un piso ya no es un piso («calle mayor 3 escalona»).
 - **Tablas v7:** cambian las claves de las calles y los nombres de los municipios. Una base de otra versión responde
   `sin-base`: hay que volver a importarla (`npx encuentrame actualizar` lo hace).
+- **Lo que llega mal no tira nada.** Las consultas del contrato se comprueban por operación (tipos, cuántos
+  argumentos, un límite de 0 o más) y dicen qué falla; un `null` en lo opcional cuenta como que no está. Por HTTP, 400
+  con `{ error }` (413 si pasa de 64 KB, 500 si falla al responder), y una dirección mal codificada ya no tumba el
+  servidor; el cuerpo se lee en bytes (una letra partida entre dos trozos llega entera). En tanda, una línea mala
+  responde `{ error }`, las demás siguen y sale con 2. `sugerir` con un límite negativo no da ninguna.
+- **La orden `encuentrame`:** el uso dice `comprobar` y `actualizar`; una opción sin valor, un `--puerto`, unos
+  `--municipios` o una `--provincia` que no valen dicen cuál y salen con 2; `importar --provincia` acepta el nombre
+  («madrid,barcelona»).
+- **Importar:** si falla a medias, cierra y borra el `.tmp` (la base anterior se queda). Una base que no se puede abrir
+  (rota o de otra versión) avisa una vez y no se reintenta hasta que el fichero cambie. «Se reintenta mañana» solo lo
+  dice la actualización automática, que es la que reintenta.
 - **La demo:** busca la dirección entera mientras escribes (encontrada, posibles o parecidas, encima de las calles);
   al borrar la dirección se borra todo y hay un botón «Limpiar»; los ejemplos empiezan de cero; lo que rellenó el
   callejero deja de valer de pista al escribir otra dirección; y la API en código, en StackBlitz (en otra pestaña).

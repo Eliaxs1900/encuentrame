@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -146,6 +147,46 @@ describe('el contrato por HTTP', () => {
       assert.equal((await preguntar(cuerpo)).status, 400, cuerpo);
   });
 
+  test('lo que no es una consulta dice por qué, en JSON', async () => {
+    const respuesta = await preguntar('{"operacion":"sugerir","argumentos":[{"texto":"are"},-1]}');
+    assert.equal(respuesta.status, 400);
+    const { error } = (await respuesta.json()) as { error: string };
+    assert.match(error, /el límite/);
+  });
+
+  test('una consulta demasiado grande: 413', async () => {
+    const texto = 'a'.repeat(70 * 1024);
+    const respuesta = await preguntar(JSON.stringify({ operacion: 'buscarTexto', argumentos: [texto] }));
+    assert.equal(respuesta.status, 413);
+  });
+
+  test('el cuerpo se lee en bytes: una letra partida entre dos trozos llega entera', async () => {
+    const cuerpo = Buffer.from(
+      JSON.stringify({ operacion: 'buscarTexto', argumentos: ['passeig de gràcia 43 barcelona'] }),
+    );
+    const partida = cuerpo.indexOf(Buffer.from('à')) + 1;
+    const { port } = new URL(direccion);
+    const respuesta = await new Promise<string>((terminar, fallar) => {
+      const peticion = request({ port, method: 'POST', path: '/consulta' }, (r) => {
+        const trozos: Buffer[] = [];
+        r.on('data', (trozo: Buffer) => trozos.push(trozo));
+        r.on('end', () => terminar(Buffer.concat(trozos).toString('utf8')));
+      });
+      peticion.on('error', fallar);
+      peticion.write(cuerpo.subarray(0, partida));
+      setTimeout(() => peticion.end(cuerpo.subarray(partida)), 50);
+    });
+    const esperada = new Callejero(ruta).buscarTexto('passeig de gràcia 43 barcelona');
+    assert.equal(esperada.estado, 'encontrada');
+    assert.deepEqual(JSON.parse(respuesta), esperada);
+  });
+
+  test('una dirección mal escrita: 400, y el servidor sigue', async () => {
+    assert.equal((await fetch(`${direccion}/demo/%E0%A4%A`)).status, 400);
+    const respuesta = await preguntar(JSON.stringify({ operacion: 'atribucion', argumentos: [] }));
+    assert.equal(respuesta.status, 200);
+  });
+
   test('no sirve nada fuera de sus carpetas', async () => {
     for (const ruta of ['/demo/../callejero.db', '/demo/%2e%2e/callejero.db', '/callejero.db'])
       assert.equal((await fetch(`${direccion}${ruta}`)).status, 404, ruta);
@@ -175,5 +216,27 @@ describe('el contrato por la terminal, en tanda', () => {
       callejero.sugerir({ texto: 'are', poblacion: 'Madrid' }),
       callejero.atribucion(),
     ]);
+  });
+  test('una línea que no es una consulta responde `{ error }`, la tanda sigue y sale con 2', () => {
+    const terminal = fileURLToPath(new URL('../src/terminal.ts', import.meta.url));
+    const lineas = [
+      JSON.stringify({ operacion: 'atribucion', argumentos: [] }),
+      'no es json',
+      JSON.stringify({ operacion: 'borrar', argumentos: [] }),
+      JSON.stringify({ operacion: 'buscarTexto', argumentos: ['mayor 3 madrid'] }),
+    ];
+    const { status, stdout } = spawnSync(process.execPath, [terminal, 'consultas', '--base', ruta], {
+      input: lineas.join('\n'),
+      encoding: 'utf8',
+    });
+    assert.equal(status, 2);
+    const respuestas = stdout
+      .trim()
+      .split('\n')
+      .map((linea) => JSON.parse(linea));
+    assert.equal(respuestas.length, 4);
+    assert.deepEqual(respuestas[1], { error: 'no es JSON' });
+    assert.match(respuestas[2].error, /^no es una consulta del contrato: la operación/);
+    assert.deepEqual(respuestas[3], new Callejero(ruta).buscarTexto('mayor 3 madrid'));
   });
 });
