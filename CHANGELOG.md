@@ -10,7 +10,7 @@
 - **Tablas v6:** cambian las claves de las calles. Hay que volver a importar (`npx encuentrame actualizar` lo hace).
 - **La demo:** busca la dirección entera mientras escribes (encontrada, posibles o parecidas, encima de las calles);
   al borrar la dirección se borra todo y hay un botón «Limpiar»; los ejemplos empiezan de cero; lo que rellenó el
-  callejero deja de valer de pista al escribir otra dirección; y la API en código, con StackBlitz incrustado.
+  callejero deja de valer de pista al escribir otra dirección; y la API en código, en StackBlitz (en otra pestaña).
 
 ## 0.0.1 (1-dic-2026)
 
