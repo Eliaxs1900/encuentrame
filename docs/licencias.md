@@ -59,7 +59,7 @@ entonces sale la vía con sus códigos postales.
 ## La demo y las imágenes del README
 
 La demo (`demo/`) y los GIFs de `docs/imagenes/` usan la propia librería, así que lo que se ve son datos del INE, con
-su cita. Los GIFs salen de `herramientas/hacer-gifs.mjs` (los fotogramas) y se montan con storyboard. Llevan:
+su cita. Los GIFs salen de `herramientas/hacer-gifs.mjs` (los fotogramas, y el GIF con `--gif`, con ffmpeg). Llevan:
 
 - **datos del INE**: toda España a trozos (`npx encuentrame exportar --trozos`), con licencia CC BY 4.0, como el
   resto, y su cita al pie de la demo y en cada dirección encontrada;
@@ -70,10 +70,12 @@ su cita. Los GIFs salen de `herramientas/hacer-gifs.mjs` (los fotogramas) y se m
 
 ## Las herramientas de desarrollo
 
-Solo se usan para desarrollar; no van en el paquete:
+Solo se usan para desarrollar, probar o publicar; no van en el paquete:
 
-| Herramienta                                   | Licencia         |
-| --------------------------------------------- | ---------------- |
-| [Biome](https://biomejs.dev/)                 | MIT o Apache-2.0 |
-| [TypeScript](https://www.typescriptlang.org/) | Apache-2.0       |
-| `@types/node`                                 | MIT              |
+| Herramienta                                                                                                               | Para qué                                  | Licencia         |
+| ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ---------------- |
+| [Biome](https://biomejs.dev/)                                                                                             | Formato y revisión del código             | MIT o Apache-2.0 |
+| [TypeScript](https://www.typescriptlang.org/)                                                                             | Comprobar los tipos y compilar `dist/`    | Apache-2.0       |
+| `@types/node`                                                                                                             | Los tipos de Node                         | MIT              |
+| [Vite](https://vite.dev/)                                                                                                 | Servir el ejemplo de StackBlitz           | MIT              |
+| [GitHub Actions](https://github.com/actions) (`checkout`, `setup-node`, `cache`, `upload-pages-artifact`, `deploy-pages`) | Publicar la página (`.github/workflows/`) | MIT              |

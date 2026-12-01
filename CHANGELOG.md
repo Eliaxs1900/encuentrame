@@ -44,6 +44,10 @@
   foco al campo; «Dejarlo como está» va también con el teclado; para el lector de pantalla, cada lista con su nombre y
   una sola región viva. `?trozos=` vale sin la barra final. Los GIFs, rehechos con la dirección entera mientras se
   escribe.
+- **La documentación, al día:** la API cuenta el orden libre, los signos, los avisos de `new Callejero(ruta,
+  registrar)`, `sin-base` con una base de otra versión, exportar desde el código, las opciones de la terminal y sus
+  códigos de salida; el contrato, los trozos; la calidad, las cifras de la exhaustiva con las tablas v7 y las pruebas
+  de ahora. El paquete lleva `docs/` y el CHANGELOG, para que los enlaces del README funcionen también instalado.
 - **StackBlitz:** cada consulta enseña la llamada entera (`callejero.buscarTexto("…")`) y su error si falla; los trozos
   ya no se mezclan entre dos publicaciones de la página.
 
