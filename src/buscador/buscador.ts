@@ -173,8 +173,13 @@ export class Buscador {
     const intentos = [this.#buscarTalCual(base, texto, pistas, true)];
     const conLosPisos = conLosPisosDetrasDelNumero(texto);
     if (conLosPisos) intentos.push(this.#buscarTalCual(base, conLosPisos, pistas, true));
+    // Si lo de detrás del número ya es un sitio entero, estaba en su orden: «Ronda 69 Almería» no es la calle Almería.
+    // Con el código postal escrito, sí se prueba: el código descarta la lectura mala, y «Alameda, 17 - 32570 Maside» es
+    // la Alameda Maside.
     const numero = conElNumeroAlFinal(conLosPisos ?? texto);
-    if (numero && (!numero.antes || esUnSitio(base, numero.antes)))
+    const conCodigoPostal = numero?.conCodigoPostal || Boolean(pistas.codigoPostal?.trim());
+    const enSuOrden = numero !== null && !conCodigoPostal && esUnSitio(base, numero.despues);
+    if (numero && (!numero.antes || esUnSitio(base, numero.antes)) && !enSuOrden)
       intentos.push(this.#buscarTalCual(base, numero.texto, pistas, false));
     // La primera lectura que la encuentra; si ninguna, la primera con parecidas; si no, lo de tal cual.
     return (
@@ -231,6 +236,9 @@ export class Buscador {
       if (puntuada.estado === 'ninguna' && nivelDelNumero(puntuada.puntuacion) === NUMERO_EN_SU_TRAMO)
         demasiadasConElNumero = true;
       if (corte.penalizacion && !valeElSitioDelante(puntuada.puntuacion)) continue;
+      // Con el sitio en medio, si lo de delante también es un sitio, la lectura es la del sitio delante: «Alcúdia
+      // Torrent 9» es la calle Torrent de Alcúdia, no la calle Alcúdia de Torrent.
+      if (corte.sitioEnMedio && esUnSitio(base, calleSinElNumero(corte.calle))) continue;
       if (puntuada.estado !== 'encontrada' && puntuada.estado !== 'elegir') continue;
       const puntuacion = puntuada.puntuacion + (corte.penalizacion ?? 0);
       if (puntuacion < mejor) {
@@ -378,14 +386,16 @@ export class Buscador {
     };
     for (const corte of cortesPosibles(texto, pistas).slice(0, CORTES_PARA_PARECIDAS)) {
       const poblacion = corte.poblacion?.trim();
-      if (!poblacion) continue;
+      // Con el sitio entre la calle y el número, solo si se ha escrito el tipo de vía («calle del arnal madrid 5»):
+      // «Federico Garcia Lorca 20» no son las parecidas de una calle «Federico Garcia» en Lorca.
+      if (!poblacion || (corte.sitioEnMedio && !separarCalle(corte.calle).tipo)) continue;
       const codigo = corte.codigoPostal && esCincoCifras(corte.codigoPostal) ? corte.codigoPostal : '';
       const textoDeProvincia = codigo ? codigo.slice(0, 2) : codigoDeProvincia(corte.provincia ?? '');
       const provincia = textoDeProvincia ? Number(textoDeProvincia) : undefined;
       // La población tal cual o, si no existe, las que más se le parecen («pozuleo» → Pozuelo de Alarcón).
       let sitios = sitiosQueSeLlaman(base, poblacion, provincia).slice(0, SITIOS_PARA_PARECIDAS);
-      // Con el sitio fuera de su sitio (delante, o entre la calle y el número), solo un municipio escrito entero: así el
-      // orden no cambia lo que se ofrece, sin leer «Puerta del Sol 1» como la calle «Sol» en un pueblo «Puerta».
+      // Con el sitio delante, solo un municipio escrito entero: así el orden no cambia lo que se ofrece, sin leer
+      // «Puerta del Sol 1» como la calle «Sol» en un pueblo «Puerta».
       if (corte.penalizacion) sitios = sitios.filter((sitio) => sitio.como === SITIO_MUNICIPIO);
       else if (sitios.length === 0) sitios = municipiosParecidos(base, poblacion, provincia);
       const partes = separarCalle(corte.calle);
@@ -456,6 +466,12 @@ export class Buscador {
     }
     return base;
   }
+}
+
+/** La calle de un corte sin su número ni lo de detrás: «calle del arenal 5, 2ºB» → «calle del arenal». */
+function calleSinElNumero(calle: string): string {
+  const { tipo, nombre } = separarCalle(calle);
+  return [tipo, nombre].filter(Boolean).join(' ');
 }
 
 /** ¿Tiene la clave letras suficientes? Con el sitio dado vale una letra o cifra («calle Pi 5», «N-240 2»). */

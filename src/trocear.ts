@@ -7,6 +7,7 @@
  * ese sitio.
  */
 import { esTipoDeVia } from './diccionario-tipos.ts';
+import { esParticula } from './nombres.ts';
 import { codigoDeProvincia } from './provincias.ts';
 import { PALABRA_DE_PISO, plegar } from './texto.ts';
 
@@ -25,6 +26,8 @@ export type Corte = {
   codigoPostal?: string;
   /** Lo que pierde este corte frente a los normales: el sitio escrito delante de la calle o entre ella y el número. */
   penalizacion?: number;
+  /** El sitio va entre la calle y el número («calle del arenal madrid 5»): una lectura forzada, con sus propias reglas. */
+  sitioEnMedio?: boolean;
 };
 
 /**
@@ -172,12 +175,25 @@ function anadirSitioDelante(palabras: string[], posicion: number, cortes: Cortes
 function anadirSitioEnMedio(palabras: string[], posicion: number, cortes: Cortes): void {
   for (let k = 1; k <= Math.min(PALABRAS_DE_SITIO, posicion - 1); k++) {
     const nombre = palabras.slice(0, posicion - k);
-    // Un nombre de verdad, sin contar el tipo de vía: «avenida de | madrid 3» no es la avenida «de».
-    if (!tieneNombre(nombre.filter((palabra) => !esTipoDeVia(palabra)))) continue;
+    if (!pareceUnaCalleEntera(nombre)) continue;
     const { calle } = calleHastaElNumero([...nombre, ...palabras.slice(posicion)], nombre.length);
     for (const sitio of lecturasDelSitio(palabras.slice(posicion - k, posicion)))
-      cortes.anadir({ ...sitio, calle, penalizacion: PENALIZACION_SITIO_DELANTE });
+      cortes.anadir({ ...sitio, calle, penalizacion: PENALIZACION_SITIO_DELANTE, sitioEnMedio: true });
   }
+}
+
+/**
+ * ¿Es lo de delante una calle entera, para dejar el sitio entre ella y el número? Si no, el sitio es el final del
+ * nombre de una calle que se llama como un pueblo («Tablas de Daimiel 15», «Rio Guadiana 26»):
+ * - un nombre de verdad, sin contar el tipo de vía («avenida de | madrid 3» no es la avenida «de»);
+ * - que no acabe en partícula («Tablas de | Daimiel»);
+ * - con tipo de vía o, sin él, con dos palabras de nombre al menos («Rio | Guadiana», no).
+ */
+function pareceUnaCalleEntera(nombre: string[]): boolean {
+  const sinTipo = nombre.filter((palabra) => !esTipoDeVia(palabra));
+  if (!tieneNombre(sinTipo) || esParticula(nombre.at(-1) ?? '')) return false;
+  const conTipo = sinTipo.length < nombre.length;
+  return conTipo || sinTipo.filter((palabra) => !esParticula(palabra)).length >= 2;
 }
 
 /** ¿Es un número de portal (o «s/n»)? */
@@ -206,9 +222,13 @@ export function conLosPisosDetrasDelNumero(texto: string): string | null {
  * del arenal madrid 5»; «madrid 5 calle del arenal» → «madrid calle del arenal 5». Con el número al final, las
  * lecturas con el sitio delante o entre la calle y el número lo encuentran. `antes`: lo escrito delante del número
  * (sin el código postal), que ha de ser nada o un sitio: si es parte de un nombre («17 - Cal Ortiz», «calle 8 de
- * marzo»), el número no se mueve. `null` si no hay número o ya estaba al final.
+ * marzo»), el número no se mueve. `despues`: lo escrito detrás del número y del piso (sin el código postal); si es
+ * un sitio entero, ya estaba en su orden («Ronda 69 Almería» es la calle Ronda de Almería). `conCodigoPostal`: si se
+ * ha escrito uno. `null` si no hay número o ya estaba al final.
  */
-export function conElNumeroAlFinal(texto: string): { texto: string; antes: string } | null {
+export function conElNumeroAlFinal(
+  texto: string,
+): { texto: string; antes: string; despues: string; conCodigoPostal: boolean } | null {
   const escritas = palabrasDeLaDireccion(texto);
   const codigo = escritas.find((palabra) => CODIGO_POSTAL.test(palabra));
   const palabras = escritas.filter((palabra) => !CODIGO_POSTAL.test(palabra));
@@ -221,7 +241,12 @@ export function conElNumeroAlFinal(texto: string): { texto: string; antes: strin
   const resto = [...palabras.slice(0, posicion), ...palabras.slice(fin)];
   if (!tieneNombre(resto)) return null;
   const reordenado = [...resto, ...palabras.slice(posicion, fin), ...(codigo ? [codigo] : [])].join(' ');
-  return { texto: reordenado, antes: palabras.slice(0, posicion).join(' ') };
+  return {
+    texto: reordenado,
+    antes: palabras.slice(0, posicion).join(' '),
+    despues: palabras.slice(fin).join(' '),
+    conCodigoPostal: codigo !== undefined,
+  };
 }
 
 /** Sin número: las últimas 0 a 5 palabras como sitio. */

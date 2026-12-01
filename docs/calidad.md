@@ -2,9 +2,10 @@
 
 [← Volver al README](../README.md)
 
-Medido en un Mac (12 hilos) con la publicación del INE de julio de 2026: la prueba exhaustiva, el 1-dic-2026 con las
-tablas v7; las demás, el 30-nov-2026. Cada cambio del reconocimiento se compara con la exhaustiva anterior: los falsos
-positivos no pueden subir ni ninguna búsqueda ir a peor.
+Medido en un Mac (12 hilos) con la publicación del INE de julio de 2026: la prueba exhaustiva y la aleatoria, el
+1-dic-2026 con las tablas v7; las demás, el 30-nov-2026. Cada cambio del reconocimiento se compara con la exhaustiva y
+con la aleatoria anteriores: los falsos positivos no pueden subir ni ninguna búsqueda ir a peor. La exhaustiva siempre
+escribe la calle antes que el sitio; el orden libre solo lo prueba la aleatoria.
 
 ## La prueba exhaustiva
 
@@ -58,13 +59,17 @@ como otro municipio: «calle Muro de Alcoy, Alacant» sale en Muro de Alcoy.
 
 ## La prueba aleatoria
 
-`herramientas/callejero-aleatorio.mjs`: 3.000 direcciones reales, escritas de muchas maneras, con mayúsculas y
-minúsculas mezcladas, pistas en los campos y textos que no deben encontrar nada.
+`herramientas/callejero-aleatorio.mjs`: 5.000 direcciones reales al azar (con semilla fija: siempre las mismas),
+cada una escrita de ocho maneras, con mayúsculas y minúsculas mezcladas, pistas en los campos y textos que no deben
+encontrar nada.
 
-|                                                                      |             Aciertos | Falsos positivos |
-| -------------------------------------------------------------------- | -------------------: | ---------------: |
-| Todos los formatos                                                   | 98,7 % (99,3 % útil) |                2 |
-| Datos mínimos (calle y número, y como mucho un dato más), dos tandas |      81,1 % y 80,5 % |          10 y 10 |
+|                                                                        |             Aciertos | Falsos positivos |
+| ---------------------------------------------------------------------- | -------------------: | ---------------: |
+| Todos los formatos                                                     | 98,7 % (99,3 % útil) |                0 |
+| Datos mínimos (calle y número, y como mucho un dato más), dos semillas |      81,2 % y 81,2 % |          36 y 44 |
+
+Los falsos positivos de los datos mínimos son los mismos que en la 0.0.1. El orden libre los subió a 62 y 78, y se
+arreglaron el 1-dic-2026 con las reglas del sitio entre la calle y el número (`trocear.ts`, `pareceUnaCalleEntera`).
 
 En los datos mínimos, tres de cada cuatro búsquedas que no aciertan son un `elegir`. Sin municipio (solo la
 provincia, o nada), la librería pregunta aunque en la provincia solo haya una posible: es a propósito. Con el municipio
@@ -77,6 +82,6 @@ con 12 hilos.
 
 ## Los tests
 
-- **`npm test`:** 124 pruebas: con un trozo del callejero del INE (`test/fixtures/ine-callejero.zip`), la orden de
+- **`npm test`:** 127 pruebas: con un trozo del callejero del INE (`test/fixtures/ine-callejero.zip`), la orden de
   terminal, el contrato (por HTTP y en tanda), la API pública y su documentación (TSDoc).
-- **`CALLEJERO_REAL=callejero.db npm test`:** 144 pruebas, que suman los casos reales contra toda España.
+- **`CALLEJERO_REAL=callejero.db npm test`:** 148 pruebas, que suman los casos reales contra toda España.
