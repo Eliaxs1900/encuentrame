@@ -1,5 +1,5 @@
-// El número de portal ya escrito, para no perderlo al elegir la calle de la lista. Lo usan la demo interactiva y los
-// GIFs (herramientas/hacer-gifs.mjs).
+// El número de portal: el ya escrito, para no perderlo al elegir la calle de la lista, y si una dirección lo lleva. Lo
+// usan la demo interactiva y los GIFs (herramientas/hacer-gifs.mjs).
 
 /**
  * El primer número suelto que no es del nombre de la calle elegida («8 de Marzo») ni un código postal, con su letra o
@@ -13,3 +13,6 @@ export function numeroEscrito(escrito, calle) {
   }
   return /(?<!\p{L})s\/n(?!\p{L})/iu.test(escrito) ? 's/n' : undefined;
 }
+
+/** ¿Lleva número la dirección? («C/ del Arenal, 5» sí; «C/ del Arenal», no: el número va detrás de la coma). */
+export const conNumero = (calle) => /,\s*(\d|s\/n)/i.test(calle);

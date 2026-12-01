@@ -9,7 +9,7 @@
 
 <p align="center">
   <img src="docs/imagenes/escribir-con-erratas.gif" width="760"
-       alt="Arriba, la dirección que se quiere encontrar: Calle del Arenal, 5, 2ºB, 28013 Madrid. Abajo se escribe «c/ del arneal» y ninguna calle coincide; se corrige a «arenal», se escribe «madird» y tampoco; se corrige a «madrid», se elige la calle de la lista y se rellenan el código postal, la población y la provincia; se escribe el número y la dirección queda encontrada.">
+       alt="Arriba, la dirección que se quiere encontrar: C/ del Arenal, 5, 2ºB, 28013 Madrid. Abajo se escribe «c/ del arneal» y ninguna calle coincide; se corrige a «arenal», se escribe «madird» y salen las parecidas; se corrige a «madrid» y la dirección sale encima de las calles. Se elige, se rellenan el código postal, la población y la provincia, se escribe el número y la dirección queda encontrada.">
 </p>
 
 > **Sin tilde a propósito.** Se lee «encuéntrame», pero npm no admite tildes en el nombre de un paquete.
@@ -86,7 +86,7 @@ persona.
 
 <p align="center">
   <img src="docs/imagenes/elegir-entre-varias.gif" width="760"
-       alt="Se busca la Plaza Mayor, 3 de Madrid. Se escribe «mayor 3 madrid» y, al buscar, salen dos posibles: la plaza Mayor, 3 (28012) y la calle Mayor, 3 (28013). Se baja con las flechas, se elige la plaza y se rellenan el código postal, la población y la provincia.">
+       alt="Se busca la Plaza Mayor, 3 de Madrid. Se escribe «mayor 3 madrid» y, al pararse, salen dos posibles: la plaza Mayor, 3 (28012) y la calle Mayor, 3 (28013). Al buscar, se baja con las flechas, se elige la plaza y se rellenan el código postal, la población y la provincia.">
 </p>
 
 **Mientras se escribe, sugiere calles** (`sugerir`): las que siguen valiendo con lo escrito, de toda España o de la
@@ -94,7 +94,7 @@ población que se haya puesto. La avinguda de Madrid es de Barcelona, y que se l
 
 <p align="center">
   <img src="docs/imagenes/pegar-y-completar.gif" width="760"
-       alt="Se busca la Avinguda de Madrid, 3 de Barcelona. Se pega «Avinguda de Madrid» y salen las de toda España; se escribe «barcelona» y queda una. Al elegirla se rellenan la población y la provincia; se escribe el 3 y, al buscar, también el código postal 08028.">
+       alt="Se busca la Avinguda de Madrid, 3 de Barcelona. Se pega «Avinguda de Madrid» y salen las de toda España; se escribe «barcelona» y salen dos posibles, una por código postal. Se elige la del 08028 y se rellenan el código postal, la población y la provincia; se escribe el 3 y la dirección queda encontrada.">
 </p>
 
 Todo lo demás está en [la API](docs/api.md).

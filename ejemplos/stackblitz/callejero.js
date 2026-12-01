@@ -20,11 +20,16 @@ function abrir() {
       pendientes.set(id, { contestar, fallar });
       trabajador.postMessage({ id, operacion, argumentos });
     });
+  const cargando = document.getElementById('cargando');
   return new Promise((listo, fallo) => {
+    trabajador.onerror = (evento) => fallo(new Error(evento.message || 'no arranca el Worker'));
     trabajador.onmessage = ({ data }) => {
       if ('abierto' in data) {
-        if (!data.abierto) return fallo(new Error(data.error));
-        document.getElementById('salida').textContent = '';
+        if (!data.abierto) {
+          cargando.textContent = `No se ha podido cargar el callejero: ${data.error}`;
+          return fallo(new Error(data.error));
+        }
+        cargando.remove();
         return listo({
           buscarTexto: (...argumentos) => preguntar('buscarTexto', argumentos),
           buscar: (...argumentos) => preguntar('buscar', argumentos),
@@ -41,12 +46,20 @@ function abrir() {
   });
 }
 
-/** Pinta una respuesta en la página, con lo que se ha preguntado. */
-export function mostrar(titulo, respuesta) {
-  const salida = document.getElementById('salida');
+/**
+ * Pregunta al callejero y pinta en la página la llamada y lo que responde, o el error:
+ * `await probar('buscarTexto', 'mayor 3 madrid')` es `callejero.buscarTexto('mayor 3 madrid')`.
+ */
+export async function probar(operacion, ...argumentos) {
   const cabecera = document.createElement('h2');
-  cabecera.textContent = titulo;
+  cabecera.textContent = `callejero.${operacion}(${argumentos.map((argumento) => JSON.stringify(argumento)).join(', ')})`;
   const bloque = document.createElement('pre');
-  bloque.textContent = JSON.stringify(respuesta, null, 2);
-  salida.append(cabecera, bloque);
+  bloque.textContent = '…';
+  document.getElementById('salida').append(cabecera, bloque);
+  try {
+    const callejero = await abrirCallejero();
+    bloque.textContent = JSON.stringify(await callejero[operacion](...argumentos), null, 2);
+  } catch (error) {
+    bloque.textContent = `Error: ${error.message}`;
+  }
 }
