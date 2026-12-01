@@ -15,6 +15,9 @@ const PARTICULAS: ReadonlySet<string> = new Set(
   'dels les els na n era eth des deth al de del la las los el y e i da do das dos a o as os en d l'.split(' '),
 );
 
+/** ¿Es una partícula (artículo, preposición o conjunción) que no cuenta para comparar? «de», «los», «d'». */
+export const esParticula = (palabra: string): boolean => PARTICULAS.has(plegar(palabra).replace(/['’]$/, ''));
+
 /** Abreviaturas que se escriben en los nombres, con su palabra entera. */
 const ABREVIATURAS: Readonly<Record<string, string>> = {
   sta: 'santa',
@@ -147,7 +150,9 @@ export function nombreBienEscrito(nombre: string): string {
     // El apóstrofo, uno solo («L´Hospitalet», «d`Aro»).
     .replace(/(\p{L})[’´`](?=\p{L})/gu, "$1'");
   const palabras = conSignos.trim().split(/\s+/).filter(Boolean);
-  if (tieneMayusculasAProposito(conSignos, palabras)) return palabras.join(' ');
+  // Las siglas recién escritas en mayúsculas no son mayúsculas puestas a propósito («plaza de la o.n.c.e.»).
+  const sinSiglas = palabras.filter((palabra) => !siglas.has(palabra));
+  if (tieneMayusculasAProposito(sinSiglas.join(' '), sinSiglas)) return palabras.join(' ');
   const todoEnMayusculas = conSignos === conSignos.toUpperCase();
   const comoSigla = (palabra: string) =>
     siglas.has(palabra) ||

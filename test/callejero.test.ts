@@ -401,6 +401,24 @@ describe('autocompletado con el sitio escrito en el texto', () => {
   });
 });
 
+describe('el sitio entre la calle y el número', () => {
+  const enMedio = (texto: string) =>
+    cortesPosibles(texto)
+      .filter((corte) => corte.sitioEnMedio)
+      .map((corte) => `${corte.calle} | ${corte.poblacion ?? corte.provincia}`);
+
+  test('con tipo de vía, o con dos palabras de nombre, sí', () => {
+    assert.ok(enMedio('calle del arenal madrid 5').includes('calle del arenal 5 | madrid'));
+    assert.ok(enMedio('passeig de gracia barcelona 43').includes('passeig de gracia 43 | barcelona'));
+    assert.ok(enMedio('puerta sol madrid 1').includes('puerta sol 1 | madrid'));
+  });
+
+  test('si el nombre acaba en partícula o es una sola palabra sin tipo, no: es una calle que se llama como un pueblo', () => {
+    assert.deepEqual(enMedio('plaza de madrid 3'), []);
+    assert.deepEqual(enMedio('arenal madrid 5'), []);
+  });
+});
+
 describe('el orden no importa', () => {
   /** «calle · código postal · población» de la primera, con su estado. */
   const buscada = (texto: string) => {
@@ -444,6 +462,11 @@ describe('el orden no importa', () => {
 });
 
 describe('el nombre bien escrito', () => {
+  test('una sigla con puntos no cuenta como mayúsculas puestas a propósito', () => {
+    assert.equal(nombreBienEscrito('plaza de la o.n.c.e.'), 'Plaza de la ONCE');
+    assert.equal(nombreBienEscrito('Paseo de La Castellana'), 'Paseo de La Castellana');
+  });
+
   test('en minúsculas o mayúsculas: mayúscula inicial y partículas en minúscula', () => {
     assert.equal(nombreBienEscrito('las huertas'), 'Las Huertas');
     assert.equal(nombreBienEscrito('puerta del sol'), 'Puerta del Sol');

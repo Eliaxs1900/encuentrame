@@ -58,6 +58,27 @@ describe('con el callejero de toda España', { skip: !ruta }, () => {
     assert.match(tal('avenida de juan xxiii 3 madrid')[1] ?? '', /Juan XXIII, 3/);
   });
 
+  test('el orden libre no rellena una calle que se llama como un pueblo con la de otro sitio', () => {
+    // Vías del callejero del INE: con el nombre acabado como un pueblo, el número delante de un sitio o el sitio delante.
+    for (const texto of [
+      'Tablas de Daimiel 15',
+      'Virgen de los Dolores 7',
+      'Rio Guadiana 26',
+      'Ronda 69 Almería',
+      'San Roque 11 Burgos',
+      'Valencia 3 Albacete',
+      'Torrent 9 Alcúdia',
+      'Alcúdia Torrent 9',
+    ])
+      assert.notEqual(callejero.buscarTexto(texto).estado, 'encontrada', texto);
+    // Ni parecidas con el sitio en medio: «Federico Garcia | Lorca 20».
+    assert.equal(callejero.buscarTexto('Federico Garcia Lorca 20').estado, 'ninguna');
+    // Con el código postal escrito, el número sí se mueve: el código descarta la lectura mala.
+    const conCodigo = callejero.buscarTexto('Alameda, 17 - 32570 Maside');
+    assert.equal(conCodigo.estado, 'encontrada');
+    assert.equal(conCodigo.resultados[0]?.codigoPostal, '32570');
+  });
+
   test('la calle existe en demasiados sitios: que se escriba la población, con el tipo o sin él', () => {
     for (const texto of ['mayor 3', 'calle mayor 3'])
       assert.deepEqual(callejero.buscarTexto(texto), { estado: 'ninguna', resultados: [], pista: 'falta-poblacion' });

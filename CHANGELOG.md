@@ -44,6 +44,13 @@
   foco al campo; «Dejarlo como está» va también con el teclado; para el lector de pantalla, cada lista con su nombre y
   una sola región viva. `?trozos=` vale sin la barra final. Los GIFs, rehechos con la dirección entera mientras se
   escribe.
+- **El orden libre, sin rellenar mal:** una calle que se llama como un pueblo (el nombre acaba como uno, o va delante
+  del número y un sitio detrás) ya no se rellena con una calle de otro sitio. El sitio entre la calle y el número pide
+  una calle entera (que no acabe en «de», «los»…, y con tipo de vía o dos palabras); el número no se mueve si detrás ya
+  hay un sitio entero (salvo con el código postal escrito); con el sitio en medio, si lo de delante también es un sitio,
+  gana el sitio delante; y las parecidas con el sitio en medio, solo con tipo de vía. Con datos mínimos, los falsos
+  positivos de la aleatoria vuelven a los de la 0.0.1 (de 62 y 78 a 36 y 44), sin perder ningún acierto. Y una sigla con
+  puntos ya no deja el nombre en minúsculas («Plaza de la ONCE»).
 - **La API, documentada y comprobada:** cada función, clase, método y tipo que sale del paquete lleva su TSDoc (qué
   hace, `@param` por parámetro y `@returns`), y `npm run tsdoc` (también dentro de `npm test`) comprueba, como javadoc,
   que no falte ninguno, que cada `@param` sea un parámetro de verdad y que lleve el guion de TSDoc.
