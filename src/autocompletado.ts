@@ -41,8 +41,17 @@ export type Nivel = 0 | 1 | 2;
 export const nombreHablado = (oficial: string): string => conElArticuloDelante(plegar(oficial));
 
 /** El nombre oficial como se dice, con sus tildes, para enseñarlo: «HUERTAS (LAS)» → «las huertas». */
+// La ele geminada que el INE escribe con punto, con su punto volado: «BRUSSEL.LES» → «brussel·les» (la de principio de
+// palabra, la asturiana «L.LAMA», se deja).
 export const nombreOficialHablado = (oficial: string): string =>
-  conElArticuloDelante(oficial.toLowerCase().replace(/\s+/g, ' ').trim());
+  conElArticuloDelante(oficial.toLowerCase().replace(/\s+/g, ' ').trim()).replace(/(\p{L})l\.l/gu, '$1l·l');
+
+/**
+ * Lo que el INE pone entre paréntesis y va delante del nombre: la preposición, sola o con su artículo («(DE)»,
+ * «(DE LA)», «(D')», «(DO)», «(DELS)»).
+ */
+const PREPOSICION_DELANTE =
+  /^(?:de|del|dels|d'|da|do|das|dos|en|na|n')(?: (?:la|las|los|les|el|els|lo|l'|a|o|as|os))?$/;
 
 /** El artículo del paréntesis final, delante: «huertas (las)» → «las huertas»; lo demás, tal cual sin paréntesis. */
 function conElArticuloDelante(texto: string): string {
@@ -52,7 +61,9 @@ function conElArticuloDelante(texto: string): string {
   const [, cabeza = '', dentro = ''] = conParentesis;
   const entreParentesis = dentro.trim();
   // Lo de dentro del paréntesis es un artículo («(LAS)») o un apellido del sitio («ARTEA (MENDIETA)»).
-  const esArticulo = articuloDeCalle(`x (${entreParentesis})`) === plegar(entreParentesis);
+  const esArticulo =
+    articuloDeCalle(`x (${entreParentesis})`) === plegar(entreParentesis) ||
+    PREPOSICION_DELANTE.test(plegar(entreParentesis));
   if (!esArticulo) return `${cabeza} ${entreParentesis}`.trim();
   return entreParentesis.endsWith("'") ? `${entreParentesis}${cabeza}` : `${entreParentesis} ${cabeza}`;
 }

@@ -1,6 +1,8 @@
 // La demo interactiva. Los campos se portan como los de dirección de un formulario de verdad:
 //
-// - Mientras escribes en «Dirección», debajo, las calles que siguen valiendo (`sugerir`). La lista se filtra al
+// - Mientras escribes en «Dirección», debajo, las calles que siguen valiendo (`sugerir`) y, en cuanto te paras un
+//   momento, la dirección entera si ya se encuentra, o las posibles, o las parecidas (`buscarTexto`).
+// - Las calles (`sugerir`). La lista se filtra al
 //   momento con lo que ya había y se pone al día con la respuesta; si lo último escrito ya no casa con ninguna, se ven
 //   las de antes con un aviso, y si no hay ninguna, lo dice. ↓ ↑ para moverse, ↩ o clic para elegir, Esc para cerrar.
 // - Al elegir, la calle pasa al campo con «, » para el número (o con el que ya habías escrito) y se rellenan la
@@ -22,6 +24,8 @@ const cajas = { codigoPostal: porId('cp'), poblacion: porId('poblacion'), provin
 const PAUSA = 120;
 /** «Buscando…» solo si tarda: casi siempre responde en milisegundos y el aviso parpadearía. */
 const LENTO = 300;
+/** La pausa antes de buscar la dirección entera mientras se escribe. */
+const PAUSA_DIRECCION = 350;
 /** Cuántas respuestas de sugerencias se guardan (al borrar se vuelve a ellas sin preguntar). */
 const GUARDADAS = 60;
 
@@ -38,6 +42,8 @@ const estado = {
   sugerencias: sinSugerencias(),
   /** Lo que dice el callejero de la dirección entera: `null`, o `{ tipo, … }` (ver pintar.js). */
   busqueda: null,
+  /** La dirección entera buscada mientras se escribe: `null` o `{ tipo, resultados }` (encontrada, elegir, parecidas). */
+  direcciones: null,
   campos: { codigoPostal: '', poblacion: '', provincia: '' },
   /** Los campos que ha rellenado el callejero (se ven en verde). */
   rellenos: {},
@@ -46,11 +52,15 @@ const estado = {
 };
 let motor = null;
 
+/** Lo que se ve en la lista mientras se escribe: primero las direcciones enteras y luego las calles. */
+const direccionesVivas = () => estado.direcciones?.resultados ?? [];
+const listaViva = () => [...direccionesVivas(), ...(estado.sugerencias.abierta ? estado.sugerencias.items : [])];
+
 function pintar() {
   const { sugerencias, busqueda } = estado;
-  const abierta = sugerencias.abierta || busqueda?.tipo === 'elegir';
+  const abierta = sugerencias.abierta || direccionesVivas().length > 0 || busqueda?.tipo === 'elegir';
   entrada.setAttribute('aria-expanded', String(abierta));
-  pintarDebajo(debajo, estado, { elegirSugerencia, elegirOpcion, dejar });
+  pintarDebajo(debajo, estado, { elegirDireccion, elegirSugerencia, elegirOpcion, dejar });
   const activa = debajo.querySelector('.opcion.activa');
   if (activa) {
     entrada.setAttribute('aria-activedescendant', activa.id);
@@ -67,7 +77,14 @@ const pistas = () =>
       .filter(([, valor]) => valor !== ''),
   );
 
-const plegar = (texto) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// Como la librería: sin tildes ni mayúsculas, la ele geminada como «ll» y las siglas sin puntos.
+const plegar = (texto) =>
+  texto
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/l[.·•‧]l|ŀl/g, 'll')
+    .replace(/(?<![\p{L}\p{N}])(?:\p{L}\.){2,}/gu, (sigla) => sigla.replaceAll('.', ''));
 const palabras = (texto) =>
   plegar(texto)
     .replace(/[^\p{L} ]/gu, ' ')
@@ -98,6 +115,8 @@ let enCamino = false;
 /** La calle recién elegida: mientras se escribe el número detrás, la lista no se vuelve a abrir. */
 let elegida = '';
 let temporizador;
+let temporizadorDireccion;
+let ultimaViva = 0;
 let componiendo = false;
 
 /**
@@ -128,6 +147,9 @@ function laMasCercana(consulta) {
 
 function cerrarSugerencias() {
   clearTimeout(temporizador);
+  clearTimeout(temporizadorDireccion);
+  ultimaViva++;
+  estado.direcciones = null;
   pedida = null;
   estado.sugerencias = { ...estado.sugerencias, abierta: false, activa: -1 };
 }
@@ -171,11 +193,48 @@ async function enviar() {
   }
 }
 
+/** Mientras se escribe, al pararse: la dirección entera, por si ya se encuentra (o hay posibles o parecidas). */
+async function buscarMientrasEscribe(texto) {
+  const pregunta = ++ultimaViva;
+  let respuesta;
+  try {
+    respuesta = await motor.consulta({ operacion: 'buscarTexto', argumentos: [texto.trim(), pistas()] });
+  } catch {
+    return;
+  }
+  if (pregunta !== ultimaViva || entrada.value !== texto || estado.busqueda) return;
+  const utiles = ['encontrada', 'elegir', 'parecidas'].includes(respuesta.estado) ? respuesta.resultados : [];
+  estado.direcciones = utiles.length > 0 ? { tipo: respuesta.estado, resultados: utiles } : null;
+  estado.sugerencias.activa = -1;
+  pintar();
+}
+
+/** Todo en blanco: la dirección, los campos y lo que se ve debajo. */
+function limpiar() {
+  cerrarSugerencias();
+  ultimaBusqueda++;
+  ultimaConsulta = '';
+  elegida = '';
+  mostradas = [];
+  entrada.value = '';
+  estado.sugerencias = sinSugerencias();
+  estado.busqueda = null;
+  estado.campos = { codigoPostal: '', poblacion: '', provincia: '' };
+  estado.rellenos = {};
+  pintar();
+  entrada.focus();
+}
+
 function alEscribir() {
   estado.busqueda = null;
+  estado.direcciones = null;
   clearTimeout(temporizador);
+  clearTimeout(temporizadorDireccion);
   if (componiendo) return pintar();
   const texto = entrada.value;
+  // Borrada la dirección entera, se borra todo.
+  if (texto === '') return limpiar();
+  if (texto.trim().length >= 3) temporizadorDireccion = setTimeout(() => buscarMientrasEscribe(texto), PAUSA_DIRECCION);
   const recienElegida = elegida.trim().replace(/,$/, '');
   if (texto.trim().length < 2) {
     // Sin nada escrito, no queda nada que enseñar: lo siguiente que se escriba empieza de cero.
@@ -187,6 +246,12 @@ function alEscribir() {
   if (recienElegida && texto.trim().startsWith(recienElegida)) {
     cerrarSugerencias();
     return pintar();
+  }
+  // Otra dirección: lo que rellenó el callejero ya no vale de pista (lo escrito a mano en los campos, sí).
+  for (const campo of Object.keys(estado.campos)) {
+    if (!estado.rellenos[campo]) continue;
+    estado.campos[campo] = '';
+    estado.rellenos[campo] = false;
   }
   elegida = '';
   const consulta = { texto, ...pistas() };
@@ -297,6 +362,20 @@ function rellenar(direccion) {
   }
 }
 
+/** Una dirección entera de la lista de mientras se escribe: va al campo y se rellena todo. */
+function elegirDireccion(indice) {
+  const { tipo, resultados } = estado.direcciones ?? {};
+  const direccion = resultados?.[indice];
+  if (!direccion) return;
+  cerrarSugerencias();
+  entrada.value = direccion.calle;
+  elegida = entrada.value;
+  rellenar(direccion);
+  estado.busqueda = { tipo: tipo === 'encontrada' ? 'encontrada' : 'elegida', direccion };
+  ultimaConsulta = JSON.stringify([entrada.value.trim(), pistas()]);
+  pintar();
+}
+
 function elegirOpcion(indice) {
   const direccion = estado.busqueda?.opciones?.[indice];
   if (!direccion) return;
@@ -318,8 +397,10 @@ function dejar() {
 
 function alPulsar(evento) {
   const { sugerencias, busqueda } = estado;
+  const viva = listaViva();
+  const enLaViva = viva.length > 0 && busqueda?.tipo !== 'elegir';
   if (evento.key === 'Escape') {
-    if (sugerencias.abierta) cerrarSugerencias();
+    if (enLaViva || sugerencias.abierta) cerrarSugerencias();
     else if (busqueda?.tipo === 'elegir') dejar();
     else return;
     evento.preventDefault();
@@ -330,13 +411,13 @@ function alPulsar(evento) {
     return pintar();
   }
   // Con la lista cerrada pero con calles, ↓ la vuelve a abrir.
-  if (evento.key === 'ArrowDown' && !sugerencias.abierta && busqueda?.tipo !== 'elegir' && sugerencias.items.length) {
+  if (evento.key === 'ArrowDown' && !enLaViva && busqueda?.tipo !== 'elegir' && sugerencias.items.length) {
     evento.preventDefault();
     estado.sugerencias = { ...sugerencias, abierta: true, activa: 0 };
     return pintar();
   }
-  const marcado = sugerencias.abierta ? sugerencias : busqueda?.tipo === 'elegir' ? busqueda : null;
-  const lista = sugerencias.abierta ? sugerencias.items : busqueda?.opciones;
+  const marcado = enLaViva ? sugerencias : busqueda?.tipo === 'elegir' ? busqueda : null;
+  const lista = enLaViva ? viva : busqueda?.opciones;
   if ((evento.key === 'ArrowDown' || evento.key === 'ArrowUp') && marcado && lista?.length) {
     evento.preventDefault();
     const paso = evento.key === 'ArrowDown' ? 1 : -1;
@@ -346,7 +427,12 @@ function alPulsar(evento) {
   }
   if (evento.key === 'Enter') {
     evento.preventDefault();
-    if (sugerencias.abierta && sugerencias.activa >= 0) return elegirSugerencia(sugerencias.activa);
+    if (enLaViva && sugerencias.activa >= 0) {
+      const enteras = direccionesVivas().length;
+      return sugerencias.activa < enteras
+        ? elegirDireccion(sugerencias.activa)
+        : elegirSugerencia(sugerencias.activa - enteras);
+    }
     if (busqueda?.tipo === 'elegir' && busqueda.activa >= 0) return elegirOpcion(busqueda.activa);
     return buscar();
   }
@@ -369,11 +455,14 @@ for (const [campo, caja] of Object.entries(cajas)) {
     if (entrada.value.trim()) buscar();
   });
 }
+porId('limpiar').addEventListener('click', limpiar);
+// Un ejemplo empieza de cero: borra lo que hubiera, lo escribe y busca la dirección entera (se rellenan los campos o
+// salen las posibles).
 for (const boton of document.querySelectorAll('[data-ejemplo]')) {
   boton.addEventListener('click', () => {
+    limpiar();
     entrada.value = boton.dataset.ejemplo;
-    entrada.focus();
-    alEscribir();
+    buscar();
   });
 }
 

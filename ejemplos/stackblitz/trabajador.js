@@ -5,7 +5,7 @@ let callejero = null;
 self.onmessage = async ({ data }) => {
   if (data.abrir) {
     try {
-      const { CallejeroPorTrozos } = await import(new URL('dist/navegador.js', data.abrir).href);
+      const { CallejeroPorTrozos } = await import(/* @vite-ignore */ new URL('dist/navegador.js', data.abrir).href);
       const trozos = new URL('demo/datos/espana/', data.abrir);
       callejero = new CallejeroPorTrozos((nombre) => {
         const peticion = new XMLHttpRequest();

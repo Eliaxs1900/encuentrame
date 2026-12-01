@@ -12,7 +12,8 @@
 const MODULO = '../dist/navegador.js';
 const TROZOS = 'datos/espana/';
 
-const desdeLaPagina = (ruta) => new URL(ruta, location.href).href;
+// Contra la base de la página (`document.baseURI`): la raíz del sitio sirve esta misma página con `<base href="demo/">`.
+const desdeLaPagina = (ruta) => new URL(ruta, document.baseURI).href;
 
 /** Qué calles traen unos datos de una pieza, si son pocos municipios: «las calles de Madrid y Barcelona». */
 function alcanceDe(datos) {

@@ -20,7 +20,10 @@
         </div>
       </div>
     </div>
-    <label class="rotulo" for="direccion">Dirección</label>
+    <div class="fila-rotulo">
+      <label class="rotulo" for="direccion">Dirección</label>
+      <button type="button" class="limpiar" id="limpiar">Limpiar</button>
+    </div>
     <input class="entrada" id="direccion" autocomplete="off" spellcheck="false" disabled
            role="combobox" aria-autocomplete="list" aria-controls="lista-de-calles" aria-expanded="false"
            data-1p-ignore data-lpignore="true" data-bwignore
@@ -33,6 +36,27 @@
     </div>
     <p class="pie"><span id="motor"></span> Datos: INE, Callejero del Censo Electoral (CC BY 4.0).</p>
   </main>
+  <section class="demo codigo" id="codigo">
+    <h2>La API, en código</h2>
+    <p>Las mismas consultas desde el código (<code>buscarTexto</code>, <code>sugerir</code>…), en StackBlitz: escribe una
+      dirección o cambia el código y mira lo que responde, con toda España.</p>
+    <div class="acciones">
+      <button type="button" id="abrir-codigo">Abrir el código aquí</button>
+      <a id="codigo-fuera" target="_blank" rel="noopener"
+         href="https://stackblitz.com/github/Eliaxs1900/encuentrame/tree/main/ejemplos/stackblitz?file=main.js">Abrir en una ventana nueva ↗</a>
+    </div>
+    <div id="marco-codigo"></div>
+  </section>
+  <script>
+    // StackBlitz, solo si se pide (pesa): incrustado aquí. Si el navegador no lo deja, el enlace lo abre aparte.
+    document.getElementById('abrir-codigo').addEventListener('click', (evento) => {
+      const marco = document.createElement('iframe');
+      marco.src = `${document.getElementById('codigo-fuera').href}&embed=1&view=both&hideNavigation=1`;
+      marco.title = 'La API de «encuentrame» en StackBlitz';
+      document.getElementById('marco-codigo').replaceChildren(marco);
+      evento.currentTarget.hidden = true;
+    });
+  </script>
   <script src="pintar.js"></script>
   <script type="module" src="interactiva.js"></script>
 </body>

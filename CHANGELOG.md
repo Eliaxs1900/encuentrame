@@ -1,5 +1,17 @@
 # Cambios
 
+## Sin publicar
+
+- **La población a medio escribir también descarta** en `sugerir`: «calle del arenal mad» ya da la de Madrid (antes,
+  ninguna hasta escribir la población entera), y lo mismo tras una coma.
+- **Los signos, como se escriben:** el apóstrofo (’ ´ `), la ele geminada (l·l, la «L.L» del INE) y las siglas con
+  puntos («O.N.C.E.»). El nombre bien escrito pone «d'Aro», «de l'Onze», «Brussel·les» y «ONCE»; la preposición entre
+  paréntesis del INE va delante («(DE)»).
+- **Tablas v6:** cambian las claves de las calles. Hay que volver a importar (`npx encuentrame actualizar` lo hace).
+- **La demo:** busca la dirección entera mientras escribes (encontrada, posibles o parecidas, encima de las calles);
+  al borrar la dirección se borra todo y hay un botón «Limpiar»; los ejemplos empiezan de cero; lo que rellenó el
+  callejero deja de valer de pista al escribir otra dirección; y la API en código, con StackBlitz incrustado.
+
 ## 0.0.1 (1-dic-2026)
 
 Primera versión pública. Requiere Node 26 o más.

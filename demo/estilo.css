@@ -113,6 +113,28 @@ body {
   margin: 1.2em 0 0.45em;
 }
 
+/* «Dirección» con el botón para dejarlo todo en blanco. */
+.fila-rotulo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+}
+.limpiar {
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 500;
+  padding: 0.2em 0.5em;
+  border: 0;
+  border-radius: 0.4em;
+  background: none;
+  color: var(--acento-tinta);
+  cursor: pointer;
+}
+.limpiar:hover {
+  background: var(--encima);
+}
+
 /* Los campos: «Dirección» y los que se rellenan. */
 .entrada,
 .campo {
@@ -350,6 +372,45 @@ body {
 }
 .ejemplos button:hover {
   border-color: var(--acento);
+}
+
+/* La API en código: StackBlitz incrustado, debajo de la demo. */
+.codigo h2 {
+  margin: 0;
+  font-size: 1.15em;
+}
+.codigo p {
+  margin: 0.3em 0 0;
+  color: var(--suave);
+}
+.codigo .acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1em;
+  margin-top: 0.9em;
+}
+.codigo button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.5em 1em;
+  border: 0;
+  border-radius: 0.5em;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  cursor: pointer;
+}
+.codigo a {
+  color: var(--acento-tinta);
+}
+.codigo iframe {
+  display: block;
+  width: 100%;
+  height: 620px;
+  margin-top: 1em;
+  border: 1px solid var(--linea);
+  border-radius: 0.75em;
+  background: var(--campo);
 }
 
 /* En el móvil: a todo lo ancho y un campo debajo de otro. */
