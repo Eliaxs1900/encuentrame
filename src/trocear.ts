@@ -223,12 +223,10 @@ export function conLosPisosDetrasDelNumero(texto: string): string | null {
  * lecturas con el sitio delante o entre la calle y el número lo encuentran. `antes`: lo escrito delante del número
  * (sin el código postal), que ha de ser nada o un sitio: si es parte de un nombre («17 - Cal Ortiz», «calle 8 de
  * marzo»), el número no se mueve. `despues`: lo escrito detrás del número y del piso (sin el código postal); si es
- * un sitio entero, ya estaba en su orden («Ronda 69 Almería» es la calle Ronda de Almería). `conCodigoPostal`: si se
- * ha escrito uno. `null` si no hay número o ya estaba al final.
+ * un sitio entero, ya estaba en su orden («Ronda 69 Almería» es la calle Ronda de Almería). `null` si no hay número o
+ * ya estaba al final.
  */
-export function conElNumeroAlFinal(
-  texto: string,
-): { texto: string; antes: string; despues: string; conCodigoPostal: boolean } | null {
+export function conElNumeroAlFinal(texto: string): { texto: string; antes: string; despues: string } | null {
   const escritas = palabrasDeLaDireccion(texto);
   const codigo = escritas.find((palabra) => CODIGO_POSTAL.test(palabra));
   const palabras = escritas.filter((palabra) => !CODIGO_POSTAL.test(palabra));
@@ -241,12 +239,7 @@ export function conElNumeroAlFinal(
   const resto = [...palabras.slice(0, posicion), ...palabras.slice(fin)];
   if (!tieneNombre(resto)) return null;
   const reordenado = [...resto, ...palabras.slice(posicion, fin), ...(codigo ? [codigo] : [])].join(' ');
-  return {
-    texto: reordenado,
-    antes: palabras.slice(0, posicion).join(' '),
-    despues: palabras.slice(fin).join(' '),
-    conCodigoPostal: codigo !== undefined,
-  };
+  return { texto: reordenado, antes: palabras.slice(0, posicion).join(' '), despues: palabras.slice(fin).join(' ') };
 }
 
 /** Sin número: las últimas 0 a 5 palabras como sitio. */

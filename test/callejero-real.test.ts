@@ -73,10 +73,17 @@ describe('con el callejero de toda España', { skip: !ruta }, () => {
       assert.notEqual(callejero.buscarTexto(texto).estado, 'encontrada', texto);
     // Ni parecidas con el sitio en medio: «Federico Garcia | Lorca 20».
     assert.equal(callejero.buscarTexto('Federico Garcia Lorca 20').estado, 'ninguna');
-    // Con el código postal escrito, el número sí se mueve: el código descarta la lectura mala.
+    // Ni con el código postal escrito: el pueblo es el mismo y no descarta nada. Es la calle Alameda de Maside, no una
+    // calle «Maside».
     const conCodigo = callejero.buscarTexto('Alameda, 17 - 32570 Maside');
-    assert.equal(conCodigo.estado, 'encontrada');
-    assert.equal(conCodigo.resultados[0]?.codigoPostal, '32570');
+    assert.ok(
+      conCodigo.estado !== 'encontrada' || /^Calle Alameda, 17/.test(conCodigo.resultados[0]?.calle ?? ''),
+      JSON.stringify(conCodigo),
+    );
+    assert.match(
+      callejero.buscarTexto('calle alameda 17, 32570 maside').resultados[0]?.calle ?? '',
+      /^Calle Alameda, 17/,
+    );
   });
 
   test('la calle existe en demasiados sitios: que se escriba la población, con el tipo o sin él', () => {

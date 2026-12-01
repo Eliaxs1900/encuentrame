@@ -71,6 +71,10 @@ encontrar nada.
 Los falsos positivos de los datos mínimos son los mismos que en la 0.0.1. El orden libre los subió a 62 y 78, y se
 arreglaron el 1-dic-2026 con las reglas del sitio entre la calle y el número (`trocear.ts`, `pareceUnaCalleEntera`).
 
+**Ojo:** la aleatoria y la exhaustiva dan por buena una dirección si el código postal y el pueblo son los esperados.
+Una calle equivocada del mismo pueblo y con el mismo código cuenta como acierto: así se coló «Alameda, 17 - 32570
+Maside», que rellenaba una calle «Maside» en vez de la calle Alameda.
+
 En los datos mínimos, tres de cada cuatro búsquedas que no aciertan son un `elegir`. Sin municipio (solo la
 provincia, o nada), la librería pregunta aunque en la provincia solo haya una posible: es a propósito. Con el municipio
 escrito, los datos mínimos aciertan entre el 96 % y el 99 %.
