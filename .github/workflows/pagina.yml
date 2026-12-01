@@ -51,9 +51,17 @@ jobs:
           mkdir -p sitio
           cp -R demo sitio/demo
           cp -R dist sitio/dist
+          # Cada publicación, con su número en las direcciones (GitHub Pages deja guardar los ficheros 10 minutos): el
+          # navegador no mezcla lo nuevo con lo que guardó de la anterior. La librería, en su carpeta de esta
+          # publicación (dist/ se queda para StackBlitz); los trozos, con `?v=`; los ficheros de la demo, también.
+          V="${GITHUB_SHA::8}"
+          cp -R dist "sitio/dist-$V"
+          sed -i "s|'../dist/navegador.js'|'../dist-$V/navegador.js'|; s|const PUBLICACION = 'local'|const PUBLICACION = '$V'|; s|'./trabajador.js'|'./trabajador.js?v=$V'|" sitio/demo/motores.js
+          sed -i "s|from './motores.js'|from './motores.js?v=$V'|; s|from './portal.js'|from './portal.js?v=$V'|" sitio/demo/interactiva.js
+          sed -i "s|href=\"estilo.css\"|href=\"estilo.css?v=$V\"|; s|src=\"pintar.js\"|src=\"pintar.js?v=$V\"|; s|src=\"interactiva.js\"|src=\"interactiva.js?v=$V\"|" sitio/demo/index.html
           node src/terminal.ts exportar --base callejero.db --trozos sitio/demo/datos/espana
           # La raíz enseña la demo tal cual, sin redirigir: la misma página, con sus rutas contra demo/.
-          sed 's|<head>|<head>\n<base href="demo/">|' demo/index.html > sitio/index.html
+          sed 's|<head>|<head>\n<base href="demo/">|' sitio/demo/index.html > sitio/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: sitio

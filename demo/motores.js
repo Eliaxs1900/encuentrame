@@ -11,6 +11,11 @@
 
 const MODULO = '../dist/navegador.js';
 const TROZOS = 'datos/espana/';
+/**
+ * La publicación de la página (la pone el workflow al publicar). Va en la dirección de los trozos para que el navegador
+ * no mezcle los de una publicación con los que guardó de la anterior (GitHub Pages los deja guardar 10 minutos).
+ */
+const PUBLICACION = 'local';
 
 // Contra la base de la página (`document.baseURI`): la raíz del sitio sirve esta misma página con `<base href="demo/">`.
 const desdeLaPagina = (ruta) => new URL(ruta, document.baseURI).href;
@@ -51,7 +56,9 @@ export function motorEnElNavegador({ modulo = MODULO, trozos = TROZOS } = {}) {
       if (data.error) pendiente?.fallar(new Error(data.error));
       else pendiente?.contestar(data.respuesta);
     };
-    trabajador.postMessage({ abrir: { modulo: desdeLaPagina(modulo), trozos: desdeLaPagina(trozos) } });
+    trabajador.postMessage({
+      abrir: { modulo: desdeLaPagina(modulo), trozos: desdeLaPagina(trozos), publicacion: PUBLICACION },
+    });
   });
 }
 

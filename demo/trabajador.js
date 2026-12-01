@@ -7,9 +7,10 @@
 let callejero = null;
 
 /** Un trozo (`comun`, `provincia-28`, `espana-12`), ya leído. */
-const cargarDe = (carpeta) => (nombre) => {
+const cargarDe = (carpeta, publicacion) => (nombre) => {
   const peticion = new XMLHttpRequest();
-  peticion.open('GET', new URL(`${nombre}.json`, carpeta), false);
+  // Con la publicación en la dirección: nunca un trozo guardado de otra publicación.
+  peticion.open('GET', new URL(`${nombre}.json?v=${encodeURIComponent(publicacion ?? '')}`, carpeta), false);
   peticion.send();
   if (peticion.status !== 200) throw new Error(`no se puede cargar ${nombre} (${peticion.status})`);
   return JSON.parse(peticion.responseText);
@@ -19,7 +20,7 @@ self.onmessage = async ({ data }) => {
   if (data.abrir) {
     try {
       const { CallejeroPorTrozos } = await import(data.abrir.modulo);
-      callejero = new CallejeroPorTrozos(cargarDe(data.abrir.trozos));
+      callejero = new CallejeroPorTrozos(cargarDe(data.abrir.trozos, data.abrir.publicacion));
       self.postMessage({ abierto: true });
     } catch (error) {
       self.postMessage({ abierto: false, error: error.message });
