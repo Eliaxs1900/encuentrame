@@ -45,8 +45,8 @@ describe('la API pública', () => {
     assert.deepEqual(Object.keys(api).sort(), [...esperados].sort(), 'hay exportaciones de más');
   });
 
-  test('las tablas son las de la versión 5', () => {
-    assert.equal(api.VERSION_TABLAS, '5');
+  test('las tablas son las de la versión 6', () => {
+    assert.equal(api.VERSION_TABLAS, '6');
   });
 
   test('«encuentrame/calle» y «encuentrame/provincias» dan las mismas piezas que el punto de entrada', () => {

@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { candidata, filtrarCandidatas, leerEscrito, nombreHablado } from '../src/autocompletado.ts';
+import {
+  candidata,
+  filtrarCandidatas,
+  leerEscrito,
+  nombreHablado,
+  nombreOficialHablado,
+} from '../src/autocompletado.ts';
 import { separarCalle } from '../src/calle.ts';
 import { claseDelTipo, esTipoDeVia } from '../src/diccionario-tipos.ts';
+import { conLosSignosEnSuForma, plegar } from '../src/texto.ts';
 
 /**
  * El diccionario de tipos de vía y el autocompletado con descarte letra a letra. Todo sin mayúsculas
@@ -123,5 +130,27 @@ describe('autocompletado: cada letra descarta', () => {
     assert.deepEqual(quedan('C/ Mayor'), [10, 9]);
     // «Camino R»: puede ser «Camino Real» de tipo calle.
     assert.ok(quedan('Camino R').includes(8));
+  });
+});
+
+describe('los signos de cada cosa en su forma', () => {
+  test('la ele geminada, como sea que se escriba, y las siglas sin puntos, al comparar', () => {
+    for (const escrita of ['Brussel·les', 'BRUSSEL.LES', 'brusselles', 'Brussel•les'])
+      assert.equal(plegar(escrita), 'brusselles');
+    assert.equal(plegar('O.N.C.E.'), 'once');
+    // El guion separa: no es ele geminada.
+    assert.equal(plegar('Vall-llobrega'), 'vall-llobrega');
+  });
+
+  test('el apóstrofo y el punto volado, antes de trocear lo escrito', () => {
+    assert.equal(conLosSignosEnSuForma('L´Hospitalet'), "L'Hospitalet");
+    assert.equal(conLosSignosEnSuForma('d`Aro'), "d'Aro");
+    assert.equal(conLosSignosEnSuForma('Brussel·les'), 'Brussel.les');
+  });
+
+  test('el nombre oficial como se dice: el punto volado y la preposición del paréntesis delante', () => {
+    assert.equal(nombreOficialHablado('BRUSSEL.LES'), 'brussel·les');
+    assert.equal(nombreOficialHablado('GRACIA (DE)'), 'de gracia');
+    assert.equal(nombreOficialHablado('ARENAL (DEL)'), 'del arenal');
   });
 });

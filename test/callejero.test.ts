@@ -307,6 +307,14 @@ describe('autocompletado con el sitio escrito en el texto', () => {
     assert.deepEqual(sugeridas('calle del arenal madrid'), ['Calle Arenal · Madrid']);
   });
 
+  test('el sitio a medio escribir también descarta, letra a letra', () => {
+    assert.deepEqual(sugeridas('calle del arenal mad'), ['Calle Arenal · Madrid']);
+    assert.deepEqual(sugeridas('calle del arenal, mad'), ['Calle Arenal · Madrid']);
+    assert.deepEqual(sugeridas('calle del arenal pozu'), ['Calle Arenal · Pozuelo de Alarcón']);
+    // Con el sitio entero, igual que antes.
+    assert.deepEqual(sugeridas('calle del arenal madrid'), ['Calle Arenal · Madrid']);
+  });
+
   test('con la provincia en su campo, no se cambia por la del texto', () => {
     const conProvincia = new Callejero(ruta).sugerir({
       texto: 'calle de los colegios, madrid',
@@ -332,6 +340,15 @@ describe('el nombre bien escrito', () => {
     assert.equal(conTildesDe('de Gracia', 'GRÀCIA (DE)'), 'de Gràcia');
     // Lo escrito con tildes se respeta.
     assert.equal(conTildesDe('dè gracia', 'GRACIA (DE)'), 'dè gracia');
+  });
+
+  test('la ele geminada, las siglas y los apóstrofos, como se escriben', () => {
+    assert.equal(nombreBienEscrito('BRUSSEL.LES'), 'Brussel·les');
+    assert.equal(nombreBienEscrito('Sede de la O.N.C.E.'), 'Sede de la ONCE');
+    assert.equal(nombreBienEscrito('d´aro'), "d'Aro");
+    assert.equal(nombreBienEscrito("platja d'aro"), "Platja d'Aro");
+    assert.equal(nombreBienEscrito("de l'onze de setembre"), "de l'Onze de Setembre");
+    assert.equal(conTildesDe('brusselles', 'BRUSSEL.LES'), 'brussel·les');
   });
 
   test('con mayúsculas puestas a propósito, tal cual', () => {

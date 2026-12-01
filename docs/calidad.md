@@ -3,7 +3,7 @@
 [← Volver al README](../README.md)
 
 Medido el 30-nov-2026 en un Mac (12 hilos) con la publicación del INE de julio de 2026, importada con tablas v4, y
-repetido el 1-dic-2026 con la API en castellano y las tablas v5: la exhaustiva da los mismos resultados, uno a uno.
+repetido el 1-dic-2026 con la API en castellano (tablas v5), y con las tablas v6: la exhaustiva da los mismos resultados.
 
 ## La prueba exhaustiva
 

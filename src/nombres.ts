@@ -116,9 +116,17 @@ export function enMayusculasIniciales(texto: string): string {
  * El artículo del principio es parte del nombre («Las Huertas»); la preposición, no («de la Castellana»).
  */
 export function nombreBienEscrito(nombre: string): string {
-  const palabras = nombre.trim().split(/\s+/).filter(Boolean);
-  if (tieneMayusculasAProposito(nombre, palabras)) return palabras.join(' ');
-  return palabras.map(escribirPalabra).join(' ');
+  const conSignos = nombre
+    // La ele geminada con su punto volado («Brussel.les» → «Brussel·les»; la de principio de palabra, asturiana, no).
+    .replace(/(\p{L})(l)\.(l)(?=\p{L})/giu, '$1$2·$3')
+    // Las siglas, en mayúsculas y sin puntos, como las escribe la RAE («o.n.c.e.» → «ONCE»).
+    .replace(/(?<![\p{L}\p{N}])(?:\p{L}\.){2,}/gu, (sigla) => sigla.replaceAll('.', '').toUpperCase())
+    // El apóstrofo, uno solo («L´Hospitalet», «d`Aro»).
+    .replace(/(\p{L})[’´`](?=\p{L})/gu, "$1'");
+  const palabras = conSignos.trim().split(/\s+/).filter(Boolean);
+  if (tieneMayusculasAProposito(conSignos, palabras)) return palabras.join(' ');
+  const todoEnMayusculas = conSignos === conSignos.toUpperCase();
+  return palabras.map((palabra, posicion) => escribirPalabra(palabra, posicion, todoEnMayusculas)).join(' ');
 }
 
 /** Mezcla mayúsculas y minúsculas, y alguna palabra que no es la primera empieza con mayúscula. */
@@ -127,11 +135,21 @@ function tieneMayusculasAProposito(nombre: string, palabras: string[]): boolean 
   return mezclado && palabras.slice(1).some((palabra) => /^\p{Lu}/u.test(palabra));
 }
 
-function escribirPalabra(palabra: string, posicion: number): string {
+function escribirPalabra(palabra: string, posicion: number, todoEnMayusculas: boolean): string {
   const minuscula = palabra.toLowerCase();
-  if (posicion > 0) return PALABRAS_EN_MINUSCULA.has(minuscula) ? minuscula : conMayusculaInicial(palabra);
-  const preposicion = PALABRAS_EN_MINUSCULA.has(minuscula) && !ARTICULOS_CON_MAYUSCULA.has(minuscula);
-  return preposicion ? minuscula : conMayusculaInicial(palabra);
+  // Una sigla, tal cual («ONCE»), si el nombre no viene todo en mayúsculas.
+  if (palabra.length > 1 && palabra === palabra.toUpperCase() && /^\p{Lu}+$/u.test(palabra) && !todoEnMayusculas)
+    return palabra;
+  if (posicion === 0) {
+    // La preposición apostrofada del principio, en minúscula («d'Aro»); el artículo es parte del nombre («L'Alba»).
+    if (/^[dn]['’]\p{L}/u.test(minuscula)) return `${minuscula.slice(0, 2)}${conMayusculaInicial(minuscula.slice(2))}`;
+    const preposicion = PALABRAS_EN_MINUSCULA.has(minuscula) && !ARTICULOS_CON_MAYUSCULA.has(minuscula);
+    return preposicion ? minuscula : conMayusculaInicial(palabra);
+  }
+  if (PALABRAS_EN_MINUSCULA.has(minuscula)) return minuscula;
+  // El artículo o la preposición apostrofados, en minúscula detrás de otra palabra: «de l'Onze», «Platja d'Aro».
+  const apostrofada = /^([dlns]['’])(.+)$/u.exec(minuscula);
+  return apostrofada ? `${apostrofada[1]}${conMayusculaInicial(apostrofada[2] ?? '')}` : conMayusculaInicial(palabra);
 }
 
 const TILDES = /[̀-ͯ]/;
@@ -143,10 +161,14 @@ const TILDES = /[̀-ͯ]/;
 export function conTildesDe(escrito: string, oficial: string): string {
   const conTilde = new Map<string, string>();
   for (const palabra of oficial.toLowerCase().split(/[^\p{L}]+/u)) if (palabra) conTilde.set(plegar(palabra), palabra);
+  // La ele geminada del oficial también («brusselles» + «BRUSSEL.LES» → «brussel·les»).
+  for (const palabra of oficial.toLowerCase().match(/\p{L}+l[.·]l\p{L}+/gu) ?? [])
+    conTilde.set(plegar(palabra), palabra.replace(/l[.·]l/, 'l·l'));
   return escrito.replace(/\p{L}+/gu, (palabra) => {
     if (TILDES.test(palabra.normalize('NFD'))) return palabra;
     const oficialDeLaPalabra = conTilde.get(plegar(palabra));
     if (!oficialDeLaPalabra || oficialDeLaPalabra === palabra.toLowerCase()) return palabra;
+    if (oficialDeLaPalabra.length !== palabra.length) return oficialDeLaPalabra;
     return conLasMayusculasDe(oficialDeLaPalabra, palabra);
   });
 }

@@ -2,7 +2,15 @@
 // API devuelve una promesa con lo mismo que respondería en Node.
 const PAGINA = 'https://eliaxs1900.github.io/encuentrame/';
 
+let abierto = null;
+
+/** El callejero, uno solo para toda la página (lo comparten el campo de arriba y main.js). */
 export function abrirCallejero() {
+  abierto ??= abrir();
+  return abierto;
+}
+
+function abrir() {
   const trabajador = new Worker(new URL('./trabajador.js', import.meta.url), { type: 'module' });
   const pendientes = new Map();
   let siguiente = 0;

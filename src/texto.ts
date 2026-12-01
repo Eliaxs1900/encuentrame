@@ -5,9 +5,37 @@
 /** Las marcas de las tildes, una vez separadas de su letra (`normalize('NFD')`). */
 const MARCAS_DE_TILDE = /[̀-ͯ]/g;
 
-/** Sin tildes, en minúsculas y con los espacios justos: «Passeig  de Gràcia» → «passeig de gracia». */
+/**
+ * Para comparar: sin tildes, en minúsculas y con los espacios justos («Passeig  de Gràcia» → «passeig de gracia»).
+ * Además:
+ * - la ele geminada catalana y la asturiana, como sea que se escriba, es «ll» («Brussel·les», «BRUSSEL.LES» del INE,
+ *   «brusselles»; «L.LAMA»); el guion no, que separa («Vall-llobrega»);
+ * - las siglas, sin puntos (la RAE las escribe así: «O.N.C.E.» es «ONCE»).
+ */
 export const plegar = (texto: string): string =>
-  texto.normalize('NFD').replace(MARCAS_DE_TILDE, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  texto
+    .normalize('NFD')
+    .replace(MARCAS_DE_TILDE, '')
+    .toLowerCase()
+    .replace(/l[.·•‧]l|ŀl/g, 'll')
+    .replace(/(?<![\p{L}\p{N}])(?:\p{L}\.){2,}/gu, (sigla) => sigla.replaceAll('.', ''))
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Lo escrito, con los signos de cada cosa en su forma, antes de trocearlo:
+ * - el apóstrofo, como se haya escrito (’ ´ `: en el teclado español la tilde suelta sale a menudo por él), «'»:
+ *   «L´Hospitalet» es «L'Hospitalet»;
+ * - el punto volado catalán (·, •, ‧, «ŀl»), como el INE lo escribe a menudo, «l.l»: si no, el troceado parte la
+ *   palabra («Brussel·les» → «Brussel» «les»). La coma sigue separando.
+ */
+export function conLosSignosEnSuForma(texto: string): string {
+  return texto
+    .replace(/(\p{L})[’´`](?=\p{L})/gu, "$1'")
+    .replace(/l[·•‧]l/gi, (geminada) => `${geminada[0]}.${geminada[2]}`)
+    .replace(/ŀl/g, 'l.l')
+    .replace(/Ŀl|ĿL/g, (geminada) => `L.${geminada[1]}`);
+}
 
 /** ¿Lleva alguna tilde? */
 export const llevaTildes = (texto: string): boolean => /[̀-ͯ]/.test(texto.normalize('NFD'));

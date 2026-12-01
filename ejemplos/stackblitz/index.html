@@ -5,20 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>encuentrame: la API</title>
 <style>
+  :root { color-scheme: light dark; }
   body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; color: #18181b; background: #fafafa; }
   h1 { font-size: 18px; margin: 0 0 4px; }
   p { margin: 0 0 16px; color: #52525b; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px; padding: 10px 12px; border: 1px solid #a1a1aa;
+    border-radius: 8px; background: #fff; color: inherit; }
+  input:focus { outline: 3px solid #93c5fd; border-color: #3b82f6; }
   h2 { font: 600 14px ui-monospace, monospace; margin: 20px 0 6px; }
-  pre { margin: 0; padding: 12px; background: #fff; border: 1px solid #e4e4e7; border-radius: 8px; overflow-x: auto; }
+  h2.apartado { font: 600 16px system-ui, sans-serif; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e4e4e7; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .dos { grid-template-columns: 1fr; } }
+  pre { margin: 0; padding: 12px; background: #fff; border: 1px solid #e4e4e7; border-radius: 8px; overflow-x: auto; max-height: 420px; }
   @media (prefers-color-scheme: dark) {
-    body { color: #fafafa; background: #09090b; } p { color: #a1a1aa; } pre { background: #18181b; border-color: #27272a; }
+    body { color: #fafafa; background: #09090b; } p { color: #a1a1aa; }
+    input, pre { background: #18181b; border-color: #3f3f46; } h2.apartado { border-color: #27272a; }
   }
 </style>
 </head>
 <body>
   <h1>«encuentrame»: la API con toda España</h1>
-  <p>Cambia las consultas de <code>main.js</code> y mira lo que responde. Todo se busca en tu navegador.</p>
+  <p>Escribe una dirección como te salga y mira lo que responde la librería. Todo se busca en tu navegador.</p>
+  <label for="texto">Dirección</label>
+  <input id="texto" autocomplete="off" spellcheck="false" placeholder="calle del arenal 5 madrid">
+  <div class="dos">
+    <div><h2>sugerir({ texto })</h2><pre id="sugerir">…</pre></div>
+    <div><h2>buscarTexto(texto)</h2><pre id="buscarTexto">…</pre></div>
+  </div>
+  <h2 class="apartado">Las consultas de main.js</h2>
+  <p>Cámbialas en <code>main.js</code> y guarda: la página vuelve a preguntar.</p>
   <div id="salida">Cargando el callejero…</div>
+  <script type="module" src="probar.js"></script>
   <script type="module" src="main.js"></script>
 </body>
 </html>

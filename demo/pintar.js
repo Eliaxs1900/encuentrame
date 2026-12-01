@@ -36,7 +36,14 @@
   /** «28013 Madrid (Madrid)». */
   const sitio = (d) =>
     `${[d.codigoPostal, d.poblacion].filter(Boolean).join(' ')}${d.provincia ? ` (${d.provincia})` : ''}`;
-  const plegar = (texto) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // Como la librería: sin tildes ni mayúsculas, la ele geminada como «ll» y las siglas sin puntos.
+  const plegar = (texto) =>
+    texto
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/l[.·•‧]l|ŀl/g, 'll')
+      .replace(/(?<![\p{L}\p{N}])(?:\p{L}\.){2,}/gu, (sigla) => sigla.replaceAll('.', ''));
 
   /** La calle, con lo que añade a lo escrito en negrita (lo escrito ya se repite en todas). */
   function conLoQueAnade(calle, escrito) {
@@ -116,10 +123,18 @@
         ? '¿Es esta? Elígela o déjalo como está'
         : `Hay ${opciones.length} posibles: elige una`;
 
+  /** Encima de las calles, mientras se escribe: lo que se sabe ya de la dirección entera. */
+  const tituloDeDirecciones = ({ tipo, resultados }) =>
+    tipo === 'encontrada'
+      ? 'La dirección'
+      : tipo === 'parecidas'
+        ? 'Tal cual no está; se parecen'
+        : `Hay ${resultados.length} posibles`;
+
   /** La lista de opciones, con su rol para el lector de pantalla (`filas` corta la lista en los GIFs). */
-  function lista(direcciones, filas, crear) {
+  function lista(direcciones, filas, crear, id = 'lista-de-calles') {
     const caja = conTexto('div', '', 'lista');
-    caja.id = 'lista-de-calles';
+    caja.id = id;
     caja.setAttribute('role', 'listbox');
     caja.setAttribute('aria-label', 'Calles que coinciden');
     direcciones.slice(0, filas).forEach((direccion, i) => {
@@ -135,13 +150,29 @@
   function pintarDebajo(debajo, momento, acciones) {
     debajo.replaceChildren();
     const filas = Number(debajo.dataset.filas) || Number.POSITIVE_INFINITY;
-    const { sugerencias, busqueda, alcance } = momento;
+    const { sugerencias, busqueda, alcance, direcciones } = momento;
     const fuera = alcance ? ` Esta demo solo trae ${alcance}.` : '';
-    if (sugerencias?.abierta) {
+    const enteras = direcciones?.resultados?.length ? Math.min(direcciones.resultados.length, filas) : 0;
+    if (sugerencias?.abierta || enteras > 0) {
       const tarjeta = conTexto('div', '', 'desplegable');
-      if (sugerencias.vieja)
+      if (enteras > 0) {
+        tarjeta.append(conTexto('p', tituloDeDirecciones(direcciones), 'titulo'));
+        tarjeta.append(
+          lista(
+            direcciones.resultados,
+            filas,
+            (direccion, i) =>
+              opcion(direccion, {
+                activa: i === sugerencias?.activa,
+                alElegir: acciones && (() => acciones.elegirDireccion(i)),
+              }),
+            'lista-de-direcciones',
+          ),
+        );
+      }
+      if (sugerencias?.abierta && sugerencias.vieja)
         tarjeta.append(conTexto('p', 'Ninguna coincide con lo último escrito; estas son las de antes.', 'nota arriba'));
-      if (sugerencias.vacia)
+      if (sugerencias?.abierta && sugerencias.vacia && enteras === 0)
         tarjeta.append(
           conTexto(
             'p',
@@ -149,17 +180,19 @@
             'nota',
           ),
         );
-      if (sugerencias.items.length > 0)
+      if (sugerencias?.abierta && sugerencias.items.length > 0 && enteras > 0)
+        tarjeta.append(conTexto('p', 'Calles', 'titulo'));
+      if (sugerencias?.abierta && sugerencias.items.length > 0)
         tarjeta.append(
           lista(sugerencias.items, filas, (direccion, i) =>
             opcion(direccion, {
-              activa: i === sugerencias.activa,
+              activa: i + enteras === sugerencias.activa,
               escrito: sugerencias.escrito ?? '',
               alElegir: acciones && (() => acciones.elegirSugerencia(i)),
             }),
           ),
         );
-      const mas = sugerencias.total - Math.min(sugerencias.items.length, filas);
+      const mas = sugerencias?.abierta ? sugerencias.total - Math.min(sugerencias.items.length, filas) : 0;
       if (mas > 0) tarjeta.append(conTexto('p', `${mas} más: sigue escribiendo para afinar`, 'nota abajo'));
       debajo.append(tarjeta);
       return;

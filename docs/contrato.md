@@ -54,7 +54,7 @@ Cada versión ofrece las consultas de una de estas formas, o de varias:
 ## Los datos
 
 - **La base completa** la importa cada versión del zip del INE como quiera (SQLite, otra base…), pero tiene que dar
-  las mismas filas: las tablas de la versión 5 están en `src/esquema.ts`.
+  las mismas filas: las tablas de la versión 6 están en `src/esquema.ts`.
 - **Los datos en memoria** (para el navegador o para pruebas) son un JSON con el formato de `DatosDelCallejero`
   (`src/buscador/base-en-memoria.ts`): listas compactas de municipios, vías, tramos, lugares y códigos postales. Los
   saca `npx encuentrame exportar --base callejero.db [--municipios 28079,08019] --salida datos.json`, y cualquier
