@@ -47,8 +47,9 @@ export const CREAR_TABLAS = `
   ) WITHOUT ROWID;
 `;
 
-/** Lo que se hace al terminar de llenar las tablas: los códigos postales de cada municipio, el índice y compactar. */
+/** Lo que se hace al terminar de llenar las tablas: los códigos postales de cada municipio. */
 export const TERMINAR_TABLAS = `
   INSERT OR IGNORE INTO municipio_cp (municipio, cp) SELECT DISTINCT via / ${VIAS_POR_MUNICIPIO}, cp FROM tramo;
 `;
+/** Lo último, con la base ya entera: el índice de las claves, las estadísticas para SQLite y compactar. */
 export const INDEXAR_Y_COMPACTAR = 'CREATE INDEX via_clave ON via (clave, id); ANALYZE; VACUUM;';

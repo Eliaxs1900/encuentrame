@@ -51,6 +51,20 @@ Cada versión ofrece las consultas de una de estas formas, o de varias:
 3. **Por la terminal, en tanda:** una consulta por línea por la entrada estándar (JSON Lines) y una respuesta por
    línea por la salida, en el mismo orden. La de JavaScript: `npx encuentrame consultas --base callejero.db`.
 
+## Lo que no es una consulta
+
+Lo que llega de fuera se comprueba antes de responder: la operación, cuántos argumentos lleva y de qué tipo es cada
+uno (los textos, texto; las pistas, un objeto; el límite, un número entero de 0 o más). Un `null` en lo opcional (las
+pistas, cada pista, el límite) cuenta como que no está, porque hay lenguas que lo mandan así; lo que sobra en un
+objeto no cuenta.
+
+Lo que no es una consulta del contrato no se responde, y se dice por qué:
+
+- **Por HTTP:** 400 con `{ "error": "no es una consulta del contrato: «texto» tiene que ser un texto" }` (o
+  `"no es JSON"`); 413 si el cuerpo pasa de 64 KB; 500 si falla al responder. Una dirección mal escrita también es
+  400, y el servidor sigue.
+- **En tanda:** esa línea responde `{ "error": … }`, las demás siguen y, al terminar, sale con 2.
+
 ## Los datos
 
 - **La base completa** la importa cada versión del zip del INE como quiera (SQLite, otra base…), pero tiene que dar

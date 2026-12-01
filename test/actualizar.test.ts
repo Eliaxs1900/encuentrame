@@ -86,7 +86,12 @@ describe('poner al día el callejero', () => {
     const ruta = await baseImportada('072026', '2026-08-20T03:00:00Z');
     const { fetcher } = ine('012027', null);
     const ahora = reloj('2027-02-15T10:00:00Z');
-    assert.equal(await actualizarSiToca(ruta, { ...opciones, fetcher, ahora }), 'fallido');
+    const lineas: string[] = [];
+    const registrar = (linea: string) => void lineas.push(linea);
+    assert.equal(await actualizarSiToca(ruta, { ...opciones, fetcher, ahora, registrar }), 'fallido');
+    // A mano no se reintenta: el aviso no lo promete.
+    assert.match(lineas.join('\n'), /no se ha podido actualizar \(se queda el que había\)/);
+    assert.doesNotMatch(lineas.join('\n'), /mañana/);
     assert.equal(infoDeLaBase(ruta)?.publicacion, '072026');
     assert.equal(existsSync(`${ruta}.tmp`), false);
     assert.equal(ultimoFallo()?.cuando, '2027-02-15T10:00:00.000Z');

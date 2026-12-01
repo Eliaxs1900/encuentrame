@@ -427,7 +427,7 @@ export class Buscador {
    * con pocas letras no se sugiere (en toda España, «Calle M» son miles).
    */
   sugerir(consulta: ConsultaDeSugerencias, limite = 8): Sugerencias {
-    return this.#sugerir(consulta, limite, {});
+    return this.#sugerir(consulta, Math.max(0, limite), {});
   }
 
   #sugerir(escrita: ConsultaDeSugerencias, limite: number, porDentro: SugerirPorDentro): Sugerencias {
