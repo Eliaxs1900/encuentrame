@@ -1,0 +1,77 @@
+{
+  "name": "encuentrame",
+  "version": "0.0.1",
+  "description": "El parser de direcciones de confianza. Lee una dirección española escrita con prisas y erratas y devuelve la buena: calle, código postal, población y provincia, según el callejero del INE.",
+  "keywords": [
+    "direccion",
+    "direcciones",
+    "encontrar direccion",
+    "callejero",
+    "codigo postal",
+    "INE",
+    "España",
+    "Spain",
+    "address",
+    "address parser",
+    "address validation",
+    "postal code",
+    "autocompletar",
+    "autocomplete",
+    "formulario",
+    "normalizar",
+    "sqlite"
+  ],
+  "type": "module",
+  "private": true,
+  "license": "EUPL-1.2",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Eliaxs1900/encuentrame.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Eliaxs1900/encuentrame/issues"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./calle": {
+      "types": "./dist/calle.d.ts",
+      "default": "./dist/calle.js"
+    },
+    "./provincias": {
+      "types": "./dist/provincias.d.ts",
+      "default": "./dist/provincias.js"
+    },
+    "./navegador": {
+      "types": "./dist/navegador.d.ts",
+      "default": "./dist/navegador.js"
+    }
+  },
+  "bin": {
+    "encuentrame": "./dist/terminal.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "LICENCIA"
+  ],
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
+    "prepare": "npm run build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2"
+  }
+}

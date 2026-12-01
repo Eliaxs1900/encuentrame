@@ -1,0 +1,371 @@
+/*
+ * El aspecto de la demo, el mismo en la página interactiva (index.html) y en los GIFs (fotograma.html): grises
+ * neutros, azul de marca y la lista como una tarjeta que flota bajo el campo. Los tamaños van en `em`: la página interactiva usa letra normal y los GIFs, grande.
+ */
+
+/* Inter (SIL Open Font License 1.1, fuentes/OFL.txt): libre para cualquier uso, también en las imágenes. */
+@font-face {
+  font-family: "Inter";
+  src: url("fuentes/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+}
+
+:root {
+  /* Hay modo oscuro propio: así las extensiones de modo oscuro no oscurecen el claro con sus grises. */
+  color-scheme: light dark;
+  --fondo: oklch(0.952 0.003 85);
+  --tarjeta: #fff;
+  --flotante: #fff;
+  --campo: #fff;
+  --borde-campo: oklch(0.6 0.008 85);
+  --tinta: #09090b;
+  --suave: #3f3f46;
+  --linea: color-mix(in oklab, #09090b 11%, transparent);
+  --encima: color-mix(in oklab, #09090b 7%, transparent);
+  --acento: oklch(48.8% 0.243 264.376);
+  --acento-tinta: oklch(42.4% 0.199 265.638);
+  --sobre-acento: #fff;
+  --foco: oklch(62.3% 0.214 259.815);
+  --bien: oklch(52.7% 0.154 150.069);
+  --bien-fondo: oklch(98.2% 0.018 155.826);
+  --sombra: 0 20px 25px -5px rgb(0 0 0 / 0.12), 0 8px 10px -6px rgb(0 0 0 / 0.1), 0 0 0 1px rgb(0 0 0 / 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    --fondo: #09090b;
+    --tarjeta: #18181b;
+    --flotante: #27272a;
+    --campo: color-mix(in oklab, #fff 5%, transparent);
+    --borde-campo: #52525b;
+    --tinta: #fff;
+    --suave: #a1a1aa;
+    --linea: color-mix(in oklab, #fff 10%, transparent);
+    --encima: color-mix(in oklab, #fff 5%, transparent);
+    --acento: oklch(54.6% 0.245 262.881);
+    --acento-tinta: oklch(80.9% 0.105 251.813);
+    --bien: oklch(72.3% 0.219 149.579);
+    --bien-fondo: color-mix(in oklab, oklch(72.3% 0.219 149.579) 12%, transparent);
+    --sombra: 0 20px 25px -5px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.1);
+  }
+}
+:root[data-tema="claro"] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--fondo);
+}
+
+.demo {
+  width: 760px;
+  max-width: 100%;
+  margin: 32px auto;
+  padding: 1.6em 1.9em 1.2em;
+  border: 1px solid var(--linea);
+  border-radius: 16px;
+  background: var(--tarjeta);
+  font:
+    17px / 1.45 "Inter",
+    sans-serif;
+  color: var(--tinta);
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Arriba: qué es (en la página) o qué dirección se quiere encontrar (en los GIFs). */
+.objetivo {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7em;
+  padding-bottom: 1em;
+  border-bottom: 1px solid var(--linea);
+}
+.objetivo > svg {
+  flex: none;
+  margin-top: 0.15em;
+}
+.objetivo .que {
+  font-size: 0.75em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--suave);
+}
+.objetivo .calle {
+  font-size: 1.3em;
+  font-weight: 700;
+}
+.objetivo .sitio {
+  color: var(--suave);
+}
+
+.rotulo {
+  display: block;
+  font-size: 0.9em;
+  font-weight: 600;
+  margin: 1.2em 0 0.45em;
+}
+
+/* Los campos: «Dirección» y los que se rellenan. */
+.entrada,
+.campo {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--borde-campo);
+  border-radius: 0.5em;
+  padding: 0 0.7em;
+  font: inherit;
+  height: 2.75em;
+  line-height: calc(2.75em - 2px);
+  background: var(--campo);
+  color: var(--tinta);
+  outline: none;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.entrada {
+  font-size: 1.1em;
+}
+.entrada:hover,
+.campo:hover {
+  border-color: var(--tinta);
+}
+.entrada:focus,
+.campo:focus,
+.entrada.enfocada {
+  border-color: var(--foco);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--foco) 30%, transparent);
+}
+.entrada::placeholder,
+.campo::placeholder {
+  color: var(--suave);
+  opacity: 0.7;
+}
+.entrada:disabled {
+  opacity: 0.6;
+}
+.campo.relleno {
+  border-color: var(--bien);
+  background: var(--bien-fondo);
+}
+
+/* En los GIFs: el cursor y la tecla que se pulsa. */
+.cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  background: var(--tinta);
+  vertical-align: -0.2em;
+  margin-left: 1px;
+}
+.cursor.apagado {
+  visibility: hidden;
+}
+.tecla {
+  position: absolute;
+  right: 0.5em;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 2em;
+  height: 1.6em;
+  padding: 0 0.45em;
+  border-radius: 0.35em;
+  font-size: 0.8em;
+  font-weight: 600;
+  background: #f4f4f5;
+  border: 1px solid #d4d4d8;
+  box-shadow: 0 2px 0 #d4d4d8;
+  color: #09090b;
+}
+
+/* Debajo del campo: la lista (una tarjeta que flota), la dirección encontrada o un aviso. Ocupa su sitio y empuja los
+   campos hacia abajo: nunca se monta encima de nada. */
+.debajo:empty {
+  display: none;
+}
+.desplegable {
+  margin-top: 0.5em;
+  border: 1px solid var(--linea);
+  border-radius: 0.75em;
+  background: var(--flotante);
+  box-shadow: var(--sombra);
+  overflow: hidden;
+}
+.lista {
+  max-height: min(20rem, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.35em;
+}
+.opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7em;
+  min-height: 2.75rem;
+  padding: 0.45em 0.7em;
+  border-radius: 0.5em;
+  cursor: pointer;
+}
+.opcion:hover {
+  background: var(--encima);
+}
+.opcion.activa {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+.opcion .pin {
+  flex: none;
+  margin-top: 0.15em;
+  color: var(--suave);
+  display: flex;
+}
+.opcion .textos {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.opcion .calle,
+.opcion .sitio {
+  display: block;
+}
+.opcion .sitio {
+  color: var(--suave);
+  font-size: 0.92em;
+}
+.opcion.activa .pin,
+.opcion.activa .sitio {
+  color: var(--sobre-acento);
+}
+.nota {
+  margin: 0;
+  padding: 0.6em 1em;
+  font-size: 0.88em;
+  color: var(--suave);
+}
+.nota.arriba {
+  border-bottom: 1px solid var(--linea);
+}
+.nota.abajo {
+  border-top: 1px solid var(--linea);
+}
+.titulo {
+  margin: 0;
+  padding: 0.75em 1em 0.1em;
+  font-weight: 600;
+}
+.pie-de-lista {
+  border-top: 1px solid var(--linea);
+  padding: 0.5em 1em;
+}
+.dejar {
+  font: inherit;
+  font-size: 0.92em;
+  font-weight: 500;
+  padding: 0.35em 0.8em;
+  border-radius: 0.5em;
+  border: 1px solid var(--borde-campo);
+  background: var(--campo);
+  color: var(--tinta);
+  cursor: pointer;
+}
+.dejar:hover {
+  border-color: var(--tinta);
+}
+.encontrada {
+  margin: 0.6em 0 0;
+  display: flex;
+  gap: 0.5em;
+  align-items: flex-start;
+  color: var(--acento-tinta);
+}
+.encontrada svg {
+  flex: none;
+  margin-top: 0.15em;
+}
+.cita {
+  margin: 0.2em 0 0 calc(18px + 0.5em);
+  font-size: 0.8em;
+  color: var(--suave);
+}
+.cita span {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.aviso {
+  margin: 0.6em 0 0;
+  color: var(--suave);
+}
+
+.campos {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1.3fr;
+  gap: 1em;
+  margin-top: 0.3em;
+}
+
+.pie {
+  margin-top: auto;
+  padding-top: 1.4em;
+  font-size: 0.75em;
+  color: var(--suave);
+}
+
+/* La cabecera de la página interactiva. */
+.cabecera h1 {
+  margin: 0;
+  font-size: 1.3em;
+}
+.cabecera p {
+  margin: 0.2em 0 0;
+  color: var(--suave);
+}
+.ejemplos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45em;
+  margin-top: 0.7em;
+}
+.ejemplos button {
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0.25em 0.75em;
+  border-radius: 999px;
+  border: 1px solid var(--linea);
+  background: var(--campo);
+  color: var(--tinta);
+  cursor: pointer;
+}
+.ejemplos button:hover {
+  border-color: var(--acento);
+}
+
+/* En el móvil: a todo lo ancho y un campo debajo de otro. */
+@media (max-width: 640px) {
+  .demo {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: 1.2em 16px;
+    min-height: 100dvh;
+  }
+  .campos {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .campos .rotulo {
+    margin-top: 0.9em;
+  }
+}

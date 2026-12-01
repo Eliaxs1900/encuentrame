@@ -1,0 +1,206 @@
+/**
+ * Los nombres de vía y de población: sus claves para compararlos sin que importen las tildes, las mayúsculas ni las
+ * partículas («Calle del Arenal» = «ARENAL», «Carrer de l'Hospital» = «HOSPITAL (DE L')»), y cómo se escriben bien
+ * para enseñarlos («calle del arenal» → «Calle del Arenal»). No depende de Node: vale también en el navegador.
+ */
+import { plegar } from './texto.ts';
+
+/**
+ * Partículas de los nombres de vía en las lenguas de España (normas del IGN, Optimot y Euskaltzaindia): castellano (de,
+ * del, la, los…), catalán y valenciano (dels, l', d', les, els, i, en/na: «Carrer d'en Robador»), gallego (do, da, dos,
+ * das, a, o, os, as), asturiano (les) y aranés (era, eth, es, des, deth). El euskera no lleva preposiciones: el tipo va
+ * detrás («Nagusia kalea»), y eso lo resuelve `separarCalle`.
+ */
+const PARTICULAS: ReadonlySet<string> = new Set(
+  'dels les els na n era eth des deth al de del la las los el y e i da do das dos a o as os en d l'.split(' '),
+);
+
+/** Abreviaturas que se escriben en los nombres, con su palabra entera. */
+const ABREVIATURAS: Readonly<Record<string, string>> = {
+  sta: 'santa',
+  sto: 'santo',
+  sr: 'senor',
+  sra: 'senora',
+  ntra: 'nuestra',
+  ntro: 'nuestro',
+  dr: 'doctor',
+  gral: 'general',
+  pdte: 'presidente',
+};
+
+/** Las palabras que cuentan de un nombre, plegadas y sin partículas: «Puerta del Sol» → «puerta», «sol». */
+function palabrasQueCuentan(nombre: string): string[] {
+  return plegar(nombre)
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[’'`´]/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .split(' ')
+    .filter(Boolean)
+    .map((palabra) => ABREVIATURAS[palabra] ?? palabra)
+    .filter((palabra) => !PARTICULAS.has(palabra));
+}
+
+/** La clave de un nombre de vía para compararlo: «Calle del Arenal» y «ARENAL» dan «arenal». */
+export const claveDeCalle = (nombre: string): string => palabrasQueCuentan(nombre).join(' ');
+
+/** Artículos con los que empieza el nombre de una población, que no cuentan para compararlo. */
+const ARTICULO_DE_POBLACION = /^(a|o|as|os|la|el|los|las|les|l'|l’|es|sa|ses|s'|els|era|eth)\s*(?<=['’]|\s)/;
+
+/**
+ * Las claves de una población: plegada y sin el artículo del principio («A Coruña» = «La Coruña» = «coruna»). Con dos
+ * nombres separados por barra («Alacant/Alicante»), una por cada uno.
+ */
+export function clavesDePoblacion(nombre: string): string[] {
+  return nombre
+    .split('/')
+    .map((pieza) =>
+      plegar(pieza)
+        .replace(ARTICULO_DE_POBLACION, '')
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
+/** ¿Es la misma población? Por cualquiera de sus nombres. */
+export const mismaPoblacion = (una: string, otra: string): boolean =>
+  clavesDePoblacion(una).some((clave) => clavesDePoblacion(otra).includes(clave));
+
+/** Artículos que pueden ir delante del nombre de una vía o detrás, entre paréntesis, como los escribe el INE. */
+const ARTICULOS_DE_CALLE: ReadonlySet<string> = new Set(
+  "el la los las les els lo a o os as l' es sa ses s' era eth".split(' '),
+);
+
+/**
+ * El artículo de un nombre de vía, para distinguir «Calle Las Huertas» de «Calle Huertas» cuando las dos existen: el
+ * del principio («Las Huertas») o el del paréntesis final del INE («HUERTAS (LAS)»), o `undefined`. «l'Alba» → «l'».
+ */
+export function articuloDeCalle(nombre: string): string | undefined {
+  const plegado = plegar(nombre).replace(/’/g, "'");
+  const delParentesis = /\(([^)]+)\)\s*$/.exec(plegado)?.[1]?.trim();
+  if (delParentesis && ARTICULOS_DE_CALLE.has(delParentesis)) return delParentesis;
+  const delPrincipio = /^(l'|s'|[a-z]+)\s*/.exec(plegado)?.[1];
+  const esArticulo = delPrincipio && ARTICULOS_DE_CALLE.has(delPrincipio) && plegado.length > delPrincipio.length + 1;
+  return esArticulo ? delPrincipio : undefined;
+}
+
+/** Palabras que van en minúscula dentro de un nombre: «Puerta del Sol», «Calle de la Castellana». */
+const PALABRAS_EN_MINUSCULA: ReadonlySet<string> = new Set('de del la las los el y e da do das dos a o en'.split(' '));
+
+/** Artículos que, al principio del nombre, son parte de él y van con mayúscula: «Las Huertas», «O Castro». */
+const ARTICULOS_CON_MAYUSCULA: ReadonlySet<string> = new Set('la las los el a o as os'.split(' '));
+
+/** En minúsculas, con mayúscula al principio y detrás de guion, apóstrofo o barra: «PASSEIG» → «Passeig». */
+export const conMayusculaInicial = (palabra: string): string =>
+  palabra
+    .toLowerCase()
+    .replace(/(^|[-'’/])(\p{Ll})/gu, (_, antes: string, letra: string) => antes + letra.toUpperCase());
+
+/** De MAYÚSCULAS a nombre: «PUERTA DEL SOL» → «Puerta del Sol». */
+export function enMayusculasIniciales(texto: string): string {
+  return texto
+    .toLowerCase()
+    .split(' ')
+    .map((palabra, i) =>
+      i > 0 && PALABRAS_EN_MINUSCULA.has(palabra) ? palabra : palabra.charAt(0).toUpperCase() + palabra.slice(1),
+    )
+    .join(' ');
+}
+
+/**
+ * El nombre de la vía bien escrito, a partir de lo que escribió la persona (que trae las tildes que el INE pierde a
+ * menudo, como en «GRACIA»):
+ * - en minúsculas o en mayúsculas → cada palabra con mayúscula y las partículas en minúscula: «puerta del sol» →
+ *   «Puerta del Sol»; «del arenal» (detrás del tipo) → «del Arenal»;
+ * - con mayúsculas puestas a propósito en alguna palabra que no es la primera → tal cual: «Paseo de La Castellana».
+ * El artículo del principio es parte del nombre («Las Huertas»); la preposición, no («de la Castellana»).
+ */
+export function nombreBienEscrito(nombre: string): string {
+  const palabras = nombre.trim().split(/\s+/).filter(Boolean);
+  if (tieneMayusculasAProposito(nombre, palabras)) return palabras.join(' ');
+  return palabras.map(escribirPalabra).join(' ');
+}
+
+/** Mezcla mayúsculas y minúsculas, y alguna palabra que no es la primera empieza con mayúscula. */
+function tieneMayusculasAProposito(nombre: string, palabras: string[]): boolean {
+  const mezclado = nombre !== nombre.toUpperCase() && nombre !== nombre.toLowerCase();
+  return mezclado && palabras.slice(1).some((palabra) => /^\p{Lu}/u.test(palabra));
+}
+
+function escribirPalabra(palabra: string, posicion: number): string {
+  const minuscula = palabra.toLowerCase();
+  if (posicion > 0) return PALABRAS_EN_MINUSCULA.has(minuscula) ? minuscula : conMayusculaInicial(palabra);
+  const preposicion = PALABRAS_EN_MINUSCULA.has(minuscula) && !ARTICULOS_CON_MAYUSCULA.has(minuscula);
+  return preposicion ? minuscula : conMayusculaInicial(palabra);
+}
+
+const TILDES = /[̀-ͯ]/;
+
+/**
+ * Las tildes del nombre oficial en lo que se escribió sin ellas: «carrer de provenca» + «PROVENÇA» → «carrer de
+ * provença». Las palabras escritas con tilde se respetan, y cada una conserva sus mayúsculas.
+ */
+export function conTildesDe(escrito: string, oficial: string): string {
+  const conTilde = new Map<string, string>();
+  for (const palabra of oficial.toLowerCase().split(/[^\p{L}]+/u)) if (palabra) conTilde.set(plegar(palabra), palabra);
+  return escrito.replace(/\p{L}+/gu, (palabra) => {
+    if (TILDES.test(palabra.normalize('NFD'))) return palabra;
+    const oficialDeLaPalabra = conTilde.get(plegar(palabra));
+    if (!oficialDeLaPalabra || oficialDeLaPalabra === palabra.toLowerCase()) return palabra;
+    return conLasMayusculasDe(oficialDeLaPalabra, palabra);
+  });
+}
+
+/** `palabra` con las mayúsculas en las mismas posiciones que `modelo`. */
+function conLasMayusculasDe(palabra: string, modelo: string): string {
+  return [...palabra]
+    .map((letra, i) => (modelo[i] && modelo[i] !== modelo[i].toLowerCase() ? letra.toUpperCase() : letra))
+    .join('');
+}
+
+/** Las piezas de una calle para escribirla. */
+export type CalleParaEscribir = { tipo?: string; nombre: string; numero?: string; sinNumero?: boolean; resto?: string };
+
+/** La calle escrita como se pone en un albarán: «Calle del Arenal, 5, 2ºB». */
+export function escribirCalle({ tipo, nombre, numero, sinNumero, resto }: CalleParaEscribir): string {
+  const cabeza = [tipo, nombre].filter(Boolean).join(' ');
+  const numeroEscrito = numero ?? (sinNumero ? 's/n' : '');
+  return [cabeza, numeroEscrito, resto].filter(Boolean).join(', ');
+}
+
+/** Artículo que el INE pone entre paréntesis detrás del nombre de un municipio o un lugar: «CORUÑA (A)». */
+const ARTICULO_DEL_INE = /^(.*?)\s*\((EL|LA|LOS|LAS|LES|A|O|OS|AS|L'|ELS|ES|SA|SES|S'|ERA|ETH)\)$/i;
+
+/** Palabras que van en minúscula en el nombre de un municipio (también la «i» catalana). */
+const MINUSCULAS_DE_MUNICIPIO: ReadonlySet<string> = new Set('de del la las los el y e i da do das dos en'.split(' '));
+
+/**
+ * El nombre de un municipio o un lugar como se escribe, a partir del del INE: «CORUÑA (A)» → «A Coruña»;
+ * «CASTELLÓ DE LA PLANA/CASTELLÓN DE LA PLANA» → «Castelló de la Plana/Castellón de la Plana». Lo de entre paréntesis
+ * que no es un artículo se queda donde está: «ARAVACA (SAN ANTONIO)» → «Aravaca (San Antonio)».
+ */
+export function nombreDeMunicipio(delINE: string): string {
+  return delINE.trim().split('/').map(escribirPiezaDeMunicipio).join('/');
+}
+
+function escribirPiezaDeMunicipio(pieza: string): string {
+  const articulo = ARTICULO_DEL_INE.exec(pieza.trim());
+  const delante = articulo?.[2];
+  const nombre = articulo && delante ? `${delante}${delante.endsWith("'") ? '' : ' '}${articulo[1]}` : pieza.trim();
+  return nombre
+    .toLowerCase()
+    .split(' ')
+    .map((palabra, i) =>
+      i > 0 && MINUSCULAS_DE_MUNICIPIO.has(palabra)
+        ? palabra
+        : palabra.replace(/(^|[-'’(])(\p{Ll})/gu, (_, antes: string, letra: string) => antes + letra.toUpperCase()),
+    )
+    .join(' ');
+}
+
+/**
+ * La clave de un lugar (entidad o núcleo de población) para buscarlo: sin tildes, sin el artículo y sin lo de entre
+ * paréntesis que no sea artículo («ARAVACA (SAN ANTONIO)» → «aravaca»; «ESCORIAL (EL)» → «escorial»).
+ */
+export const claveDeLugar = (delINE: string): string =>
+  (clavesDePoblacion(nombreDeMunicipio(delINE).replace(/\s*\([^)]*\)/g, ''))[0] ?? '').trim();

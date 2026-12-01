@@ -1,0 +1,68 @@
+# La página de la demo (GitHub Pages): la demo, la librería compilada y toda España a trozos para el navegador.
+# El callejero del INE se guarda en la caché y solo se vuelve a descargar si el INE ha publicado otro
+# (`encuentrame actualizar` mira su página una vez). Los trozos no están en el repositorio: se sacan aquí.
+name: Página
+
+on:
+  push:
+    branches: [main]
+    paths: ["demo/**", "src/**", "package.json", "package-lock.json", ".github/workflows/pagina.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pagina
+  cancel-in-progress: true
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      # Instala las herramientas de desarrollo y compila la librería a dist/ (`prepare`).
+      - run: npm ci
+      - name: El callejero del INE (de la caché, si el INE no ha publicado otro)
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: callejero.db
+          key: callejero-${{ hashFiles('src/esquema.ts', 'src/importar.ts', 'src/ine.ts', 'src/zip.ts') }}-ninguna
+          restore-keys: callejero-${{ hashFiles('src/esquema.ts', 'src/importar.ts', 'src/ine.ts', 'src/zip.ts') }}-
+      - name: Al día con el INE
+        id: base
+        run: |
+          node src/terminal.ts actualizar --base callejero.db
+          echo "publicacion=$(node src/terminal.ts info --base callejero.db | jq -r .publicacion)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-matched-key != format('callejero-{0}-{1}', hashFiles('src/esquema.ts', 'src/importar.ts', 'src/ine.ts', 'src/zip.ts'), steps.base.outputs.publicacion)
+        with:
+          path: callejero.db
+          key: callejero-${{ hashFiles('src/esquema.ts', 'src/importar.ts', 'src/ine.ts', 'src/zip.ts') }}-${{ steps.base.outputs.publicacion }}
+      - name: La página
+        run: |
+          mkdir -p sitio
+          cp -R demo sitio/demo
+          cp -R dist sitio/dist
+          node src/terminal.ts exportar --base callejero.db --trozos sitio/demo/datos/espana
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=demo/"><title>encuentrame</title><a href="demo/">La demo de «encuentrame»</a>\n' > sitio/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}demo/
+    steps:
+      - id: publicar
+        uses: actions/deploy-pages@v4

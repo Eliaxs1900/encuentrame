@@ -1,0 +1,21 @@
+{
+  // El código se ejecuta con Node tal cual (quita los tipos al cargar): solo sintaxis que se puede borrar (sin enum ni
+  // namespace) e imports con su extensión .ts. `npm run build` lo compila a dist/ con sus .d.ts (tsconfig.build.json).
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src", "test"]
+}

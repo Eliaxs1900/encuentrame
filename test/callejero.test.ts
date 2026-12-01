@@ -1,0 +1,349 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import { Callejero } from '../src/buscador/callejero.ts';
+import { separarCalle } from '../src/calle.ts';
+import { importarZip } from '../src/importar.ts';
+import { claveDeCalle, claveDeLugar, conTildesDe, nombreBienEscrito, nombreDeMunicipio } from '../src/nombres.ts';
+import type { Consulta } from '../src/tipos.ts';
+import { cortesPosibles, type Pistas } from '../src/trocear.ts';
+import { ficherosDelZip } from '../src/zip.ts';
+
+/**
+ * Un trozo del Callejero del Censo Electoral del INE (julio de 2026, CC BY 4.0), tal cual viene, hecho con
+ * `herramientas/hacer-fixture.py`. Tiene calles conocidas de Madrid y de Barcelona, y alguna de su provincia, cada
+ * una por lo que prueba:
+ *
+ * - la calle y la plaza Mayor de Madrid;
+ * - la calle del Arenal de Madrid y la de Pozuelo de Alarcón (con Retamares, un núcleo de Pozuelo);
+ * - la calle Mayor de Alcalá de Henares, y, sin calles, Alcalá la Real y Alcalá del Júcar (para «alcala» a secas);
+ * - la calle de los Colegios de Alcalá de Henares, que no está en la capital (para «… madrid» en toda la provincia);
+ * - el passeig de Gràcia (dos códigos postales), el carrer de l'Hospital y la avinguda de Madrid de Barcelona.
+ */
+const ZIP = readFileSync(new URL('./fixtures/ine-callejero.zip', import.meta.url));
+const TIPOS = new Map([
+  ['CALLE', 'CALLE'],
+  ['PLAZA', 'PLAZA'],
+  ['PG', 'PASSEIG'],
+  ['C', 'CARRER'],
+  ['AV', 'AVINGUDA'],
+]);
+let carpeta = '';
+let ruta = '';
+before(async () => {
+  carpeta = mkdtempSync(join(tmpdir(), 'encuentrame-'));
+  ruta = join(carpeta, 'callejero.db');
+  await importarZip(ZIP, ruta, { publicacion: '072026', tipos: TIPOS });
+});
+after(() => rmSync(carpeta, { recursive: true, force: true }));
+
+/**
+ * Lo pegado en un formulario, ya repartido en sus campos (calle, código postal, población y provincia), y buscado en
+ * el callejero. El reparto lo hace quien usa la librería; aquí va fijo.
+ */
+const PEGADAS: Record<string, Consulta> = {
+  'calle del arenal, 5 madrid': { calle: 'Calle del Arenal, 5', provincia: 'Madrid' },
+  'calle del arenal, 5, 28013': { calle: 'Calle del Arenal, 5', codigoPostal: '28013', provincia: 'Madrid' },
+  'C/ Mayor 3, 2ºB, 28013 Madrid': {
+    calle: 'C/ Mayor, 3, 2ºB',
+    codigoPostal: '28013',
+    poblacion: 'Madrid',
+    provincia: 'Madrid',
+  },
+  "Carrer de l'Hospital 10, 08001 Barcelona": {
+    calle: "Carrer de l'Hospital, 10",
+    codigoPostal: '08001',
+    poblacion: 'Barcelona',
+    provincia: 'Barcelona',
+  },
+  'Mayor 3, Madrid': { calle: 'Mayor, 3', provincia: 'Madrid' },
+  'calle mayor 3, madrid': { calle: 'Calle Mayor, 3', provincia: 'Madrid' },
+  'Passeig de Gràcia s/n, Barcelona': { calle: 'Passeig de Gràcia, s/n', provincia: 'Barcelona' },
+  'Calle Inventada de Proba 7, Madrid': { calle: 'Calle Inventada de Proba, 7', provincia: 'Madrid' },
+};
+function buscarPegada(callejero: Callejero, texto: string) {
+  const consulta = PEGADAS[texto];
+  if (!consulta) throw new Error(`Falta el reparto de «${texto}» en PEGADAS`);
+  return callejero.buscar(consulta);
+}
+
+describe('la calle por piezas', () => {
+  test('tipo, nombre, número y piso', () => {
+    assert.deepEqual(separarCalle('C/ Mayor 3, 2ºB'), {
+      tipo: 'C/',
+      clase: 'calle',
+      nombre: 'Mayor',
+      numero: '3',
+      portal: 3,
+      resto: '2ºB',
+    });
+    assert.equal(separarCalle('Calle 3 de Mayo 4').nombre, '3 de Mayo');
+    assert.equal(separarCalle('Calle 3 de Mayo 4').portal, 4);
+    assert.equal(separarCalle('Pg. de Gràcia s/n').sinNumero, true);
+    assert.equal(separarCalle('Pg. de Gràcia s/n').clase, 'paseo');
+    assert.equal(separarCalle('Calle Mayor 12 B').letra, 'B');
+    assert.equal(separarCalle('Arenal, 5').tipo, undefined);
+  });
+
+  test('los nombres se comparan sin tildes ni partículas, como los escribe el INE', () => {
+    assert.equal(claveDeCalle(separarCalle("Carrer de l'Hospital").nombre), claveDeCalle("HOSPITAL (DE L')"));
+    assert.equal(claveDeCalle('del Arenal'), claveDeCalle('ARENAL'));
+    assert.equal(claveDeCalle('Puerta del Sol'), 'puerta sol');
+  });
+});
+
+describe('importar el callejero del INE', () => {
+  test('lee el zip y guarda municipios, vías y tramos', async () => {
+    assert.deepEqual(
+      ficherosDelZip(ZIP).map((fichero) => fichero.nombre.split('/').at(-1)),
+      ['UP.D260630.G260702', 'VIAS.D260630.G260702', 'TRAM.D260630.G260702'],
+    );
+    const informe = await importarZip(ZIP, join(carpeta, 'otra.db'), {
+      publicacion: '072026',
+      provincias: new Set(['28']),
+    });
+    assert.deepEqual([informe.municipios, informe.vias], [3, 6]);
+    assert.ok(informe.tramos > 0);
+  });
+
+  test('nombres de municipio como se escriben', () => {
+    assert.equal(nombreDeMunicipio('CORUÑA (A)'), 'A Coruña');
+    assert.equal(nombreDeMunicipio('ESCORIAL (EL)'), 'El Escorial');
+    assert.equal(
+      nombreDeMunicipio('CASTELLÓ DE LA PLANA/CASTELLÓN DE LA PLANA'),
+      'Castelló de la Plana/Castellón de la Plana',
+    );
+    assert.equal(nombreDeMunicipio('ALCALÁ DE HENARES'), 'Alcalá de Henares');
+  });
+});
+
+describe('callejero (en local, con el del INE)', () => {
+  test('«calle del arenal, 5 madrid»: una sola, con su código postal', () => {
+    assert.deepEqual(buscarPegada(new Callejero(ruta), 'calle del arenal, 5 madrid'), {
+      estado: 'encontrada',
+      resultados: [{ calle: 'Calle del Arenal, 5', codigoPostal: '28013', poblacion: 'Madrid', provincia: 'Madrid' }],
+    });
+    // Con el código postal en vez de la ciudad, lo mismo.
+    assert.equal(buscarPegada(new Callejero(ruta), 'calle del arenal, 5, 28013').resultados[0]?.poblacion, 'Madrid');
+  });
+
+  test('«madrid» es primero la capital; en Pozuelo de Alarcón hay otra calle igual', () => {
+    const pozuelo = new Callejero(ruta).buscar({ calle: 'Calle del Arenal, 5', poblacion: 'Pozuelo de Alarcón' });
+    assert.equal(pozuelo.estado, 'encontrada');
+    assert.equal(pozuelo.resultados[0]?.codigoPostal, '28223');
+  });
+
+  test('el número cuenta: impares y pares, cada uno en su tramo', () => {
+    const impar = new Callejero(ruta).buscar({ calle: 'Calle del Arenal, 21', poblacion: 'Madrid' });
+    assert.equal(impar.resultados[0]?.codigoPostal, '28013');
+  });
+
+  test('lo escrito se respeta: su tipo de vía y su piso; el código postal es el del tramo', () => {
+    assert.deepEqual(buscarPegada(new Callejero(ruta), 'C/ Mayor 3, 2ºB, 28013 Madrid').resultados, [
+      { calle: 'C/ Mayor, 3, 2ºB', codigoPostal: '28013', poblacion: 'Madrid', provincia: 'Madrid' },
+    ]);
+  });
+
+  test("«Carrer de l'Hospital» es el «CARRER HOSPITAL (DE L')» del INE", () => {
+    const resultado = buscarPegada(new Callejero(ruta), "Carrer de l'Hospital 10, 08001 Barcelona");
+    assert.equal(resultado.estado, 'encontrada');
+    assert.equal(resultado.resultados[0]?.codigoPostal, '08001');
+    assert.equal(resultado.resultados[0]?.poblacion, 'Barcelona');
+  });
+
+  test('varios posibles: la calle y la plaza Mayor, a elegir', () => {
+    const resultado = buscarPegada(new Callejero(ruta), 'Mayor 3, Madrid');
+    assert.equal(resultado.estado, 'elegir');
+    assert.deepEqual(
+      resultado.resultados.map((direccion) => direccion.calle),
+      ['Plaza Mayor, 3', 'Calle Mayor, 3'],
+    );
+    // Con el tipo escrito, solo la calle.
+    assert.equal(buscarPegada(new Callejero(ruta), 'calle mayor 3, madrid').estado, 'encontrada');
+  });
+
+  test('vía sin número con dos códigos postales: a elegir', () => {
+    const resultado = buscarPegada(new Callejero(ruta), 'Passeig de Gràcia s/n, Barcelona');
+    assert.equal(resultado.estado, 'elegir');
+    assert.deepEqual(
+      resultado.resultados.map((direccion) => [direccion.calle, direccion.codigoPostal]),
+      [
+        ['Passeig de Gràcia, s/n', '08007'],
+        ['Passeig de Gràcia, s/n', '08008'],
+      ],
+    );
+  });
+
+  test('un número que no está en ningún tramo: la vía, con su código postal si solo tiene uno', () => {
+    assert.deepEqual(new Callejero(ruta).buscar({ calle: 'Calle del Arenal, 999', poblacion: 'Madrid' }), {
+      estado: 'encontrada',
+      resultados: [{ calle: 'Calle del Arenal, 999', codigoPostal: '28013', poblacion: 'Madrid', provincia: 'Madrid' }],
+    });
+  });
+
+  test('una calle que no existe, o sin sitio: nada', () => {
+    const callejero = new Callejero(ruta);
+    assert.deepEqual(buscarPegada(callejero, 'Calle Inventada de Proba 7, Madrid'), {
+      estado: 'ninguna',
+      resultados: [],
+    });
+    assert.deepEqual(callejero.buscar({ calle: 'Calle Mayor, 3' }), { estado: 'ninguna', resultados: [] });
+  });
+
+  test('sin la base importada: «sin-base», una línea en el registro y sigue', () => {
+    const avisos: string[] = [];
+    const callejero = new Callejero(join(carpeta, 'no-esta.db'), (linea) => avisos.push(linea));
+    const consulta = { calle: 'Calle del Arenal, 5', provincia: 'Madrid' };
+    assert.deepEqual(callejero.buscar(consulta), { estado: 'sin-base', resultados: [] });
+    assert.deepEqual(callejero.buscar(consulta), { estado: 'sin-base', resultados: [] });
+    assert.deepEqual(avisos, ['callejero: no hay base importada (npx encuentrame importar)']);
+  });
+
+  test('la atribución que pide la licencia del INE', () => {
+    assert.match(new Callejero(ruta).atribucion() ?? '', /INE/);
+  });
+});
+
+/** Lo escrito, buscado tal cual: «calle · CP población (provincia)» de cada resultado. */
+function tal(callejero: Callejero, texto: string, pistas: Pistas = {}) {
+  const resultado = callejero.buscarTexto(texto, pistas);
+  return [
+    resultado.estado,
+    ...resultado.resultados.map((d) => `${d.calle} · ${d.codigoPostal} ${d.poblacion} (${d.provincia})`),
+  ];
+}
+
+describe('texto libre: qué es calle, número, población, provincia o CP', () => {
+  const ARENAL = 'Calle del Arenal, 5 · 28013 Madrid (Madrid)';
+  const casos: [string, string[]][] = [
+    // Sin comas: el número separa la calle del sitio.
+    ['calle del arenal 5 madrid', ['encontrada', ARENAL]],
+    ['calle del arenal, 5 - madrid', ['encontrada', ARENAL]],
+    ['calle del arenal 5, madrid', ['encontrada', ARENAL]],
+    ['c/ del arenal nº5 madrid madrid', ['encontrada', 'C/ del Arenal, 5 · 28013 Madrid (Madrid)']],
+    ['CALLE DEL ARENAL 5 MADRID', ['encontrada', ARENAL]],
+    // El código postal, esté donde esté.
+    ['calle del arenal 28013', ['encontrada', 'Calle del Arenal · 28013 Madrid (Madrid)']],
+    ['calle del arenal 5 28013', ['encontrada', ARENAL]],
+    // Sin número: las últimas palabras son el sitio.
+    ['calle del arenal madrid', ['encontrada', 'Calle del Arenal · 28013 Madrid (Madrid)']],
+    // La población y la provincia, repetidas, tras una coma o entre paréntesis.
+    ['Calle del Arenal, 5 madrid madrid', ['encontrada', ARENAL]],
+    ['Calle del Arenal 5, Madrid (Madrid)', ['encontrada', ARENAL]],
+    ['Calle del Arenal 5 - 28013 Madrid', ['encontrada', ARENAL]],
+    ['C/ del Arenal nº 5, 28013, Madrid, Madrid', ['encontrada', 'C/ del Arenal, 5 · 28013 Madrid (Madrid)']],
+    [
+      'calle del arenal 5 pozuelo de alarcon',
+      ['encontrada', 'Calle del Arenal, 5 · 28223 Pozuelo de Alarcón (Madrid)'],
+    ],
+    // Municipios de varias palabras, o el principio del nombre: decide la calle.
+    ['calle mayor 12 alcala', ['encontrada', 'Calle Mayor, 12 · 28801 Alcalá de Henares (Madrid)']],
+    ['calle mayor 12 alcala de henares', ['encontrada', 'Calle Mayor, 12 · 28801 Alcalá de Henares (Madrid)']],
+    // Sin tildes, las del callejero si las trae (el INE escribe «GRACIA», sin tilde).
+    ['passeig de gracia 43 barcelona', ['encontrada', 'Passeig de Gracia, 43 · 08007 Barcelona (Barcelona)']],
+    // Un núcleo de población (no es municipio): Retamares, en Pozuelo de Alarcón.
+    ['calle del arenal 5 retamares', ['encontrada', 'Calle del Arenal, 5 · 28223 Retamares (Madrid)']],
+    // Una calle que se llama como un municipio no se confunde con él.
+    ['Avinguda de Madrid 3 Barcelona', ['encontrada', 'Avinguda de Madrid, 3 · 08028 Barcelona (Barcelona)']],
+    ['avinguda de madrid 3, 08028', ['encontrada', 'Avinguda de Madrid, 3 · 08028 Barcelona (Barcelona)']],
+    // Varias: a elegir.
+    ['mayor 3 madrid', ['elegir', 'Plaza Mayor, 3 · 28012 Madrid (Madrid)', 'Calle Mayor, 3 · 28013 Madrid (Madrid)']],
+    // Sin sitio: en toda España; se pregunta, nunca se rellena sola.
+    ['calle del arenal 5', ['elegir', ARENAL]],
+    // Nada: una calle que no existe.
+    ['calle inventada de proba 7 madrid', ['ninguna']],
+  ];
+  for (const [texto, esperado] of casos) {
+    test(texto, () => assert.deepEqual(tal(new Callejero(ruta), texto), esperado));
+  }
+
+  test('los campos de CP, población y provincia valen de pista si lo escrito no trae sitio', () => {
+    assert.deepEqual(tal(new Callejero(ruta), 'Calle del Arenal, 5', { poblacion: 'Madrid' }), ['encontrada', ARENAL]);
+    assert.deepEqual(tal(new Callejero(ruta), 'calle del arenal 5', { codigoPostal: '28013' }), ['encontrada', ARENAL]);
+    // Si lo escrito trae sitio, manda lo escrito.
+    assert.deepEqual(tal(new Callejero(ruta), 'calle del arenal 5 madrid', { poblacion: 'Pozuelo de Alarcón' }), [
+      'encontrada',
+      ARENAL,
+    ]);
+  });
+
+  test('los cortes que se prueban', () => {
+    assert.deepEqual(cortesPosibles('c/ del arenal nº5 pozuelo de alarcon madrid'), [
+      { calle: 'c/ del arenal 5', poblacion: 'pozuelo de alarcon', provincia: 'madrid' },
+      { calle: 'c/ del arenal 5', poblacion: 'pozuelo de alarcon madrid' },
+    ]);
+    // El piso y la puerta van con la calle; la «a» de «a coruña» es del sitio, no la letra del portal.
+    assert.equal(cortesPosibles('calle del arenal 19 2º b madrid')[0]?.calle, 'calle del arenal 19, 2º b');
+    assert.deepEqual(cortesPosibles('calle real 12 a coruña')[0], { calle: 'calle real 12', provincia: 'a coruña' });
+    assert.equal(cortesPosibles('calle mayor 12 b madrid')[0]?.calle, 'calle mayor 12 b');
+  });
+
+  test('cada búsqueda, en milisegundos', () => {
+    const callejero = new Callejero(ruta);
+    callejero.buscarTexto('calle del arenal 5 madrid');
+    const empezo = performance.now();
+    for (const [texto] of casos) callejero.buscarTexto(texto);
+    assert.ok((performance.now() - empezo) / casos.length < 20);
+  });
+});
+
+describe('autocompletado con el sitio escrito en el texto', () => {
+  /** «calle · población» de cada sugerencia. */
+  const sugeridas = (texto: string) =>
+    new Callejero(ruta).sugerir({ texto }).resultados.map((d) => `${d.calle} · ${d.poblacion}`);
+
+  test('el sitio al final o tras una coma es la población', () => {
+    assert.deepEqual(sugeridas('calle del arenal, pozuelo'), ['Calle Arenal · Pozuelo de Alarcón']);
+    assert.deepEqual(sugeridas('calle del arenal pozuelo de alarcon'), ['Calle Arenal · Pozuelo de Alarcón']);
+  });
+
+  test('si se llama como la provincia y en esa población no hay, en toda la provincia', () => {
+    // En Madrid capital no hay calle de los Colegios; en Alcalá de Henares, sí.
+    assert.deepEqual(sugeridas('calle de los colegios, madrid'), ['Calle Colegios · Alcalá de Henares']);
+    assert.deepEqual(sugeridas('calle de los colegios madrid'), ['Calle Colegios · Alcalá de Henares']);
+    // Si en la capital hay, solo la de la capital.
+    assert.deepEqual(sugeridas('calle del arenal madrid'), ['Calle Arenal · Madrid']);
+  });
+
+  test('con la provincia en su campo, no se cambia por la del texto', () => {
+    const conProvincia = new Callejero(ruta).sugerir({
+      texto: 'calle de los colegios, madrid',
+      provincia: 'Barcelona',
+    });
+    assert.equal(conProvincia.total, 0);
+  });
+});
+
+describe('el nombre bien escrito', () => {
+  test('en minúsculas o mayúsculas: mayúscula inicial y partículas en minúscula', () => {
+    assert.equal(nombreBienEscrito('las huertas'), 'Las Huertas');
+    assert.equal(nombreBienEscrito('puerta del sol'), 'Puerta del Sol');
+    assert.equal(nombreBienEscrito('PUERTA DEL SOL'), 'Puerta del Sol');
+    // La preposición del principio (tras el tipo de vía) va en minúscula; el artículo, no.
+    assert.equal(nombreBienEscrito('del arenal'), 'del Arenal');
+    assert.equal(nombreBienEscrito('de la castellana'), 'de la Castellana');
+    assert.equal(nombreBienEscrito('o castro'), 'O Castro');
+  });
+
+  test('las tildes del nombre oficial, si se escribió sin ellas', () => {
+    assert.equal(conTildesDe('de gracia', 'GRÀCIA (DE)'), 'de gràcia');
+    assert.equal(conTildesDe('de Gracia', 'GRÀCIA (DE)'), 'de Gràcia');
+    // Lo escrito con tildes se respeta.
+    assert.equal(conTildesDe('dè gracia', 'GRACIA (DE)'), 'dè gracia');
+  });
+
+  test('con mayúsculas puestas a propósito, tal cual', () => {
+    assert.equal(nombreBienEscrito('Paseo de La Castellana'), 'Paseo de La Castellana');
+    // La mayúscula del principio la pone el teclado del móvil: no cuenta.
+    assert.equal(nombreBienEscrito('Las huertas'), 'Las Huertas');
+  });
+
+  test('lugares: la clave sin artículo ni lo de entre paréntesis', () => {
+    assert.equal(claveDeLugar('ESCORIAL (EL)'), 'escorial');
+    assert.equal(claveDeLugar('ARAVACA (SAN ANTONIO)'), 'aravaca');
+    assert.equal(nombreDeMunicipio('ARAVACA (SAN ANTONIO)'), 'Aravaca (San Antonio)');
+    assert.equal(claveDeLugar('RETAMARES'), 'retamares');
+  });
+});

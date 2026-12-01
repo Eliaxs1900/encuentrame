@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { Callejero } from '../src/buscador/callejero.ts';
+
+/**
+ * Casos con calles conocidas de Madrid y Barcelona contra el callejero de verdad (toda España), si se le da:
+ * `CALLEJERO_REAL=/ruta/callejero.db npm test`. Sin él, se salta: la base entera (≈ 96 MB) no va en el repositorio.
+ */
+const ruta = process.env.CALLEJERO_REAL;
+
+describe('con el callejero de toda España', { skip: !ruta }, () => {
+  const callejero = new Callejero(ruta ?? null);
+  const tal = (texto: string) => {
+    const resultado = callejero.buscarTexto(texto);
+    return [
+      resultado.estado,
+      ...resultado.resultados.map((d) => `${d.calle} · ${d.codigoPostal} ${d.poblacion} (${d.provincia})`),
+    ];
+  };
+  const ARENAL = ['encontrada', 'Calle del Arenal, 5 · 28013 Madrid (Madrid)'];
+
+  for (const [texto, esperado] of [
+    ['calle del arenal 5 madrid', ARENAL],
+    ['calle del arenal, 5 madrid', ARENAL],
+    ['Calle del Arenal 5, Madrid (Madrid)', ARENAL],
+    ['C/ del Arenal nº 5, 28013, Madrid, Madrid', ['encontrada', 'C/ del Arenal, 5 · 28013 Madrid (Madrid)']],
+    ['calle de serrano 30 madrid', ['encontrada', 'Calle de Serrano, 30 · 28001 Madrid (Madrid)']],
+    ['paseo de la castellana 100 madrid', ['encontrada', 'Paseo de la Castellana, 100 · 28046 Madrid (Madrid)']],
+    ['calle de preciados 10 madrid', ['encontrada', 'Calle de Preciados, 10 · 28013 Madrid (Madrid)']],
+    ['C/ Mayor 3, 2ºB, 28013 Madrid', ['encontrada', 'C/ Mayor, 3, 2ºB · 28013 Madrid (Madrid)']],
+    ['plaza mayor 3 madrid', ['encontrada', 'Plaza Mayor, 3 · 28012 Madrid (Madrid)']],
+    ['calle mayor 3 alcala de henares', ['encontrada', 'Calle Mayor, 3 · 28801 Alcalá de Henares (Madrid)']],
+    ['passeig de gracia 92 barcelona', ['encontrada', 'Passeig de Gracia, 92 · 08008 Barcelona (Barcelona)']],
+    ['carrer de balmes 100, 08008 barcelona', ['encontrada', 'Carrer de Balmes, 100 · 08008 Barcelona (Barcelona)']],
+    ['rambla de catalunya 50 barcelona', ['encontrada', 'Rambla de Catalunya, 50 · 08007 Barcelona (Barcelona)']],
+    // Municipios que se llaman igual en dos provincias: decide la calle (el Arroyomolinos de Madrid no la tiene)…
+    ['calle real 1 arroyomolinos', ['encontrada', 'Calle Real, 1 · 10161 Arroyomolinos (Cáceres)']],
+    // …y si está en los dos, a elegir.
+    [
+      'calle de la iglesia 1 arroyomolinos',
+      [
+        'elegir',
+        'Calle de la Iglesia, 1 · 10161 Arroyomolinos (Cáceres)',
+        'Calle de la Iglesia, 1 · 28939 Arroyomolinos (Madrid)',
+      ],
+    ],
+  ] as [string, string[]][]) {
+    test(texto, () => assert.deepEqual(tal(texto), esperado));
+  }
+
+  test('no hay que equivocarse: sin calle reconocible, nada', () => {
+    for (const texto of [
+      'hola que tal',
+      'pozuelo',
+      'madrid madrid',
+      '28013',
+      'pon aquí la dirección',
+      'el cliente de pozuelo',
+    ]) {
+      assert.deepEqual(tal(texto), ['ninguna'], texto);
+    }
+  });
+
+  test('el peor caso sigue en milisegundos', () => {
+    for (const texto of ['calle mayor 1 san', 'calle mayor 1 santa', 'calle mayor 1 villanueva', 'calle real 1 vila']) {
+      callejero.buscarTexto(texto);
+      const empezo = performance.now();
+      callejero.buscarTexto(texto);
+      assert.ok(performance.now() - empezo < 50, texto);
+    }
+  });
+});

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>encuentrame: pruébala</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <main class="demo">
+    <div class="objetivo cabecera">
+      <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="#e5484d" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7z"/><circle cx="12" cy="9" r="2.6" fill="#fff"/></svg>
+      <div>
+        <h1>«encuentrame»</h1>
+        <p>Escribe una dirección de España como te salga.</p>
+        <div class="ejemplos">
+          <button type="button" data-ejemplo="c/ del arneal 5, 2ºB madrid">c/ del arneal 5, 2ºB madrid</button>
+          <button type="button" data-ejemplo="mayor 3 madrid">mayor 3 madrid</button>
+          <button type="button" data-ejemplo="passeig de gracia 43 barcelona">passeig de gracia 43 barcelona</button>
+        </div>
+      </div>
+    </div>
+    <label class="rotulo" for="direccion">Dirección</label>
+    <input class="entrada" id="direccion" autocomplete="off" spellcheck="false" disabled
+           role="combobox" aria-autocomplete="list" aria-controls="lista-de-calles" aria-expanded="false"
+           data-1p-ignore data-lpignore="true" data-bwignore
+           placeholder="calle, número, piso, población…">
+    <div class="debajo" id="debajo" aria-live="polite"></div>
+    <div class="campos">
+      <div><label class="rotulo" for="cp">Cód. postal</label><input class="campo" id="cp" inputmode="numeric" autocomplete="off"></div>
+      <div><label class="rotulo" for="poblacion">Población</label><input class="campo" id="poblacion" autocomplete="off"></div>
+      <div><label class="rotulo" for="provincia">Provincia</label><input class="campo" id="provincia" autocomplete="off"></div>
+    </div>
+    <p class="pie"><span id="motor"></span> Datos: INE, Callejero del Censo Electoral (CC BY 4.0).</p>
+  </main>
+  <script src="pintar.js"></script>
+  <script type="module" src="interactiva.js"></script>
+</body>
+</html>

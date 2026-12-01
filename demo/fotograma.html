@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<title>encuentrame: un fotograma de la demo</title>
+<!--
+  Un momento de una escena de los GIFs (`pintar(momento)`), con el mismo aspecto que la demo interactiva. La usa
+  herramientas/fotografiar.swift; los momentos salen de herramientas/hacer-gifs.mjs y de las escenas de escenas.mjs.
+  Siempre en claro y con la letra grande; todos los fotogramas miden lo mismo: la lista flota encima de los campos.
+-->
+<link rel="stylesheet" href="estilo.css">
+<style>
+  body { background: var(--tarjeta); }
+  .demo { font-size: 22px; height: 620px; margin: 0; border: 0; border-radius: 0; overflow: hidden; }
+  .debajo { position: relative; height: 5em; }
+  .debajo:empty { display: block; }
+  .desplegable { position: absolute; top: 0; left: 0; right: 0; z-index: 2; }
+  .lista { max-height: none; }
+</style>
+</head>
+<body>
+  <main class="demo">
+    <div class="objetivo">
+      <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path fill="#e5484d" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7z"/><circle cx="12" cy="9" r="2.6" fill="#fff"/></svg>
+      <div>
+        <div class="que">Quieres encontrar</div>
+        <div><span class="calle" data-objetivo-calle></span> <span class="sitio" data-objetivo-sitio></span></div>
+      </div>
+    </div>
+    <div class="rotulo">Dirección</div>
+    <div class="entrada enfocada" id="entrada"></div>
+    <div class="debajo" id="debajo" data-filas="4"></div>
+    <div class="campos">
+      <div><div class="rotulo">Cód. postal</div><div class="campo" id="cp"></div></div>
+      <div><div class="rotulo">Población</div><div class="campo" id="poblacion"></div></div>
+      <div><div class="rotulo">Provincia</div><div class="campo" id="provincia"></div></div>
+    </div>
+    <div class="pie">Cada respuesta sale de la librería, con el callejero del INE</div>
+  </main>
+  <script src="pintar.js"></script>
+  <script>
+    const { pintarObjetivo, pintarEntrada, pintarDebajo, pintarCampos } = globalThis.DemoEncuentrame;
+    const porId = (id) => document.getElementById(id);
+    const cajas = { codigoPostal: porId('cp'), poblacion: porId('poblacion'), provincia: porId('provincia') };
+    window.pintar = (momento) => {
+      pintarObjetivo(document, momento.objetivo);
+      pintarEntrada(porId('entrada'), momento);
+      pintarDebajo(porId('debajo'), momento);
+      pintarCampos(cajas, momento.campos, momento.rellenos);
+      return document.body.scrollHeight;
+    };
+  </script>
+</body>
+</html>

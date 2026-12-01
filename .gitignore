@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.db
+*.db-shm
+*.db-wal
+*.db.tmp
+.DS_Store
+.claude/
+demo/datos/espana/
+CLAUDE.local.md

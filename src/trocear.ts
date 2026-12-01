@@ -1,0 +1,229 @@
+/**
+ * Lo escrito en «Dirección» tal cual («calle del arenal 5 madrid», «c/ del arenal nº5 madrid madrid», «calle del
+ * arenal 28013»), troceado para buscarlo en el callejero.
+ *
+ * Aquí solo se proponen los **cortes posibles**: qué parte puede ser la calle y qué parte el sitio (población,
+ * provincia o código postal). Qué es cada trozo de verdad lo decide el callejero: un corte vale si la calle existe en
+ * ese sitio.
+ */
+import { esTipoDeVia } from './diccionario-tipos.ts';
+import { codigoDeProvincia } from './provincias.ts';
+import { plegar } from './texto.ts';
+
+/** Lo que ya hay en otros campos del formulario: vale de pista si lo escrito no trae sitio. */
+export type Pistas = { codigoPostal?: string; poblacion?: string; provincia?: string };
+
+export type Corte = {
+  /** La calle con su número y su piso, como la entiende `separarCalle` («calle del arenal 5, 2ºB»). */
+  calle: string;
+  /** Lo que podría ser la población: municipio, entidad o núcleo. */
+  poblacion?: string;
+  /** Lo que podría ser la provincia. */
+  provincia?: string;
+  codigoPostal?: string;
+  /** Lo que pierde este corte frente a los normales: el sitio escrito delante de la calle. */
+  penalizacion?: number;
+};
+
+/** Lo que pierde un corte con el sitio delante de la calle («Madrid, C/ Mayor 3»). */
+export const PENALIZACION_SITIO_DELANTE = 20;
+
+/** Código postal de España: de 01000 a 52999. */
+const CODIGO_POSTAL = /^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/;
+/** El número del portal, con su letra pegada: «10», «10A», «nº10», «n.º 10». */
+const NUMERO_DE_PORTAL = /^(?:n[º°o.]*\.?)?(\d{1,4})([a-z])?$/i;
+/** «s/n», «s.n.», «sn». */
+const SIN_NUMERO = /^(s\/n|s\.n\.?|sn)$/i;
+/** Lo que va detrás del número: piso, puerta, escalera… («2º», «2ºB», «bajo», «izq.», «pta», «esc») o una letra. */
+const PISO_O_PUERTA =
+  /^(\d+\s*[ºª°]\S*|bajo|bj\.?|entlo\.?|entresuelo|[áa]tico|piso|planta|pl\.|puerta|pta\.?|esc\.?|escalera|izq(da)?\.?|izda\.?|dcha\.?|der\.?|drcha\.?|local|bis|portal|bloque|blq\.?|[a-z])$/i;
+/** «nº», «núm.», «número» sueltos, que solo anuncian el número. */
+const ANUNCIO_DE_NUMERO = /^(n[º°o]\.?|n\.º|núm\.?|num\.?|número|numero)$/i;
+/** Palabras de tres letras que no son nombre: «del», «las», «los», «dos», «das». */
+const PARTICULAS_DE_TRES_LETRAS: ReadonlySet<string> = new Set(['del', 'las', 'los', 'dos', 'das']);
+
+/** Hasta cuántas palabras del final (o del principio, si va delante) se prueban como sitio. */
+const PALABRAS_DE_SITIO = 4;
+/** Ídem sin número, que no separa la calle del sitio: se prueban más. */
+const PALABRAS_DE_SITIO_SIN_NUMERO = 5;
+
+/** Las palabras de lo escrito: sin comas, guiones sueltos ni «·»; «nº10» y «n.º 10» quedan como el número. */
+export function palabrasDeLaDireccion(texto: string): string[] {
+  return texto
+    .replace(/[,;·|()]+/g, ' ')
+    .replace(/\s[-–—]\s/g, ' ')
+    .replace(/\b(n[º°o]|n\.º)\.?\s*(?=\d)/gi, '')
+    .split(/\s+/)
+    .map((palabra) => palabra.replace(/^[-–—.]+|[-–—]+$/g, ''))
+    .filter(Boolean);
+}
+
+/**
+ * Los cortes posibles de lo escrito. Con número, la calle es lo de antes y el sitio lo de después (saltando el piso);
+ * sin número, se prueba con las últimas palabras como sitio. El código postal, esté donde esté, se aparta.
+ */
+export function cortesPosibles(texto: string, pistas: Pistas = {}): Corte[] {
+  // Lo de dentro de un paréntesis puede ser parte del nombre (el INE lo guarda sin él) o el sitio («Madrid
+  // (Madrid)»): se prueban las dos lecturas.
+  const sinParentesis = texto.replace(/\([^)]*\)/g, ' ');
+  if (sinParentesis === texto) return cortesDe(texto, pistas);
+  return sinRepetidos([...cortesDe(texto, pistas), ...cortesDe(sinParentesis, pistas)]);
+}
+
+function cortesDe(texto: string, pistas: Pistas): Corte[] {
+  const escritas = palabrasDeLaDireccion(texto);
+  const codigoEscrito = escritas.find((palabra) => CODIGO_POSTAL.test(palabra));
+  const palabras = escritas.filter((palabra, i) => palabra !== codigoEscrito && !anunciaElNumero(escritas, i));
+  const cortes = new Cortes(pistas, codigoEscrito);
+  if (!anadirCortesConNumero(palabras, cortes)) anadirCortesSinNumero(palabras, cortes);
+  return cortes.lista;
+}
+
+/**
+ * «nº» o «número» solo anuncian el número si detrás viene uno y delante hay un nombre; si no, son parte del nombre
+ * (en «calle Numero 9», «Numero» es el nombre).
+ */
+function anunciaElNumero(palabras: string[], posicion: number): boolean {
+  const palabra = palabras[posicion] ?? '';
+  const numeroDetras = /^\d/.test(palabras[posicion + 1] ?? '');
+  const nombreDelante = palabras
+    .slice(0, posicion)
+    .some((anterior) => /\p{L}{3,}/u.test(anterior) && !esTipoDeVia(anterior));
+  return ANUNCIO_DE_NUMERO.test(palabra) && numeroDetras && nombreDelante;
+}
+
+/** ¿Tiene nombre de calle, y no solo partículas? Un tipo de vía con un nombre corto también: «c B 9», «calle 613 1». */
+function tieneNombre(palabras: string[]): boolean {
+  const conLetras = palabras.some(
+    (palabra) => /\p{L}{3,}/u.test(palabra) && !PARTICULAS_DE_TRES_LETRAS.has(plegar(palabra)),
+  );
+  const tipoYNombreCorto =
+    palabras.length >= 2 && esTipoDeVia(palabras[0] ?? '') && /[\p{L}\p{N}]/u.test(palabras[1] ?? '');
+  return conLetras || tipoYNombreCorto;
+}
+
+/** Cada número con nombre de calle delante es un corte: la calle hasta él y el sitio detrás. ¿Había alguno? */
+function anadirCortesConNumero(palabras: string[], cortes: Cortes): boolean {
+  let hayNumero = false;
+  palabras.forEach((palabra, posicion) => {
+    const esNumero = NUMERO_DE_PORTAL.test(palabra) || SIN_NUMERO.test(palabra);
+    if (posicion === 0 || !esNumero || !tieneNombre(palabras.slice(0, posicion))) return;
+    hayNumero = true;
+    const { calle, siguiente } = calleHastaElNumero(palabras, posicion);
+    for (const sitio of lecturasDelSitio(palabras.slice(siguiente))) cortes.anadir({ calle, ...sitio });
+    if (siguiente >= palabras.length) anadirSitioDelante(palabras, posicion, cortes);
+  });
+  return hayNumero;
+}
+
+/** La calle hasta el número, con el piso y la puerta que vengan detrás, y dónde empieza el sitio. */
+function calleHastaElNumero(palabras: string[], posicion: number): { calle: string; siguiente: number } {
+  let siguiente = posicion + 1;
+  const piso: string[] = [];
+  while (siguiente < palabras.length && PISO_O_PUERTA.test(palabras[siguiente] ?? '')) {
+    // «12 a coruña»: la «a» (o la «o», la «e») con más palabras detrás es el artículo del sitio, no una letra.
+    if (/^[aoe]$/i.test(palabras[siguiente] ?? '') && siguiente + 1 < palabras.length) break;
+    piso.push(palabras[siguiente++] ?? '');
+  }
+  const cabeza = palabras.slice(0, posicion + 1).join(' ');
+  // Una letra sola detrás del número es la del portal («10 A»); lo demás, piso y puerta («10, 2º B»).
+  const calle =
+    piso.length === 1 && /^[a-z]$/i.test(piso[0] ?? '')
+      ? `${cabeza} ${piso[0]}`
+      : [cabeza, piso.join(' ')].filter(Boolean).join(', ');
+  return { calle, siguiente };
+}
+
+/** El sitio delante de la calle, si detrás del número no hay nada: «Pozuelo, calle del arenal 5», «Madrid C/ Mayor 3». */
+function anadirSitioDelante(palabras: string[], posicion: number, cortes: Cortes): void {
+  for (let k = 1; k <= Math.min(PALABRAS_DE_SITIO, posicion - 1); k++) {
+    const nombre = palabras.slice(k, posicion);
+    if (!tieneNombre(nombre)) continue;
+    const calle = `${nombre.join(' ')} ${palabras[posicion]}`;
+    for (const sitio of lecturasDelSitio(palabras.slice(0, k)))
+      cortes.anadir({ ...sitio, calle, penalizacion: PENALIZACION_SITIO_DELANTE });
+  }
+}
+
+/** Sin número: las últimas 0 a 5 palabras como sitio. */
+function anadirCortesSinNumero(palabras: string[], cortes: Cortes): void {
+  for (let k = 0; k <= Math.min(PALABRAS_DE_SITIO_SIN_NUMERO, palabras.length - 1); k++) {
+    const calle = palabras.slice(0, palabras.length - k);
+    if (!tieneNombre(calle)) continue;
+    for (const sitio of lecturasDelSitio(palabras.slice(palabras.length - k)))
+      cortes.anadir({ calle: calle.join(' '), ...sitio });
+  }
+}
+
+type LecturaDelSitio = { poblacion?: string; provincia?: string };
+
+/** Las formas de leer un sitio: provincia sola; población y provincia («pozuelo de alarcon madrid»); población. */
+function lecturasDelSitio(palabras: string[]): LecturaDelSitio[] {
+  if (palabras.length === 0) return [{}];
+  const texto = palabras.join(' ');
+  // Un nombre de provincia puede ser también un municipio («Rioja», en Almería; «Jaén»): las dos lecturas.
+  if (codigoDeProvincia(texto)) return [{ provincia: texto }, { poblacion: texto }];
+  const lecturas: LecturaDelSitio[] = [];
+  for (let k = Math.min(PALABRAS_DE_SITIO, palabras.length - 1); k >= 1; k--) {
+    const cola = palabras.slice(-k).join(' ');
+    if (codigoDeProvincia(cola)) lecturas.push({ poblacion: palabras.slice(0, -k).join(' '), provincia: cola });
+  }
+  lecturas.push({ poblacion: texto });
+  return lecturas;
+}
+
+/**
+ * Los cortes de un texto, sin repetir, con las pistas de los campos: el código postal vale siempre (si el texto no
+ * trae otro: filtra los tramos); la población y la provincia, solo si el texto no trae sitio.
+ */
+class Cortes {
+  readonly lista: Corte[] = [];
+  readonly #vistos = new Set<string>();
+  readonly #pistas: Pistas;
+  readonly #codigoEscrito: string | undefined;
+  readonly #codigoPostal: string | undefined;
+
+  constructor(pistas: Pistas, codigoEscrito: string | undefined) {
+    this.#pistas = pistas;
+    this.#codigoEscrito = codigoEscrito;
+    const codigoDeLaPista =
+      pistas.codigoPostal && CODIGO_POSTAL.test(pistas.codigoPostal) ? pistas.codigoPostal : undefined;
+    this.#codigoPostal = codigoEscrito ?? codigoDeLaPista;
+  }
+
+  /** Añade el corte con las pistas, si trae algún sitio y no está ya. */
+  anadir(corte: Corte): void {
+    const completo = sinVacios(this.#conPistas({ ...corte, codigoPostal: corte.codigoPostal ?? this.#codigoEscrito }));
+    if (!completo.poblacion && !completo.provincia && !completo.codigoPostal) return;
+    const clave = JSON.stringify(completo);
+    if (this.#vistos.has(clave)) return;
+    this.#vistos.add(clave);
+    this.lista.push(completo);
+  }
+
+  #conPistas(corte: Corte): Corte {
+    const conCodigo = corte.codigoPostal ? corte : { ...corte, codigoPostal: this.#codigoPostal };
+    if (corte.poblacion || corte.provincia || this.#codigoEscrito) return conCodigo;
+    return {
+      ...conCodigo,
+      poblacion: this.#pistas.poblacion || undefined,
+      provincia: this.#pistas.provincia || undefined,
+    };
+  }
+}
+
+/** El corte sin las piezas vacías. */
+function sinVacios(corte: Corte): Corte {
+  return Object.fromEntries(Object.entries(corte).filter(([, valor]) => valor !== undefined)) as Corte;
+}
+
+/** Sin repetir (el primero de cada uno). */
+function sinRepetidos(cortes: Corte[]): Corte[] {
+  const vistos = new Set<string>();
+  return cortes.filter((corte) => {
+    const clave = JSON.stringify(corte);
+    if (vistos.has(clave)) return false;
+    vistos.add(clave);
+    return true;
+  });
+}
