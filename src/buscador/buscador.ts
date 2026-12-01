@@ -38,7 +38,7 @@ import {
   plegar,
 } from '../texto.ts';
 import type { Consulta, ConsultaDeSugerencias, Direccion, Resultado, Sugerencias } from '../tipos.ts';
-import { type Corte, cortesPosibles, type Pistas } from '../trocear.ts';
+import { type Corte, conElNumeroAlFinal, conLosPisosDetrasDelNumero, cortesPosibles, type Pistas } from '../trocear.ts';
 import type { Base, Tramo, Via } from './base.ts';
 import { type Lecturas, lecturasPosibles } from './lecturas.ts';
 import { parecido } from './parecido.ts';
@@ -176,11 +176,33 @@ export class Buscador {
     };
     const base = this.#laBase();
     if (!base) return SIN_BASE;
+    const esta = (resultado: Resultado) => resultado.estado === 'encontrada' || resultado.estado === 'elegir';
+    const talCual = this.#buscarTalCual(base, texto, pistas, true);
+    if (esta(talCual)) return talCual;
+    // El orden no importa. Si tal cual no está: el piso escrito delante, detrás del número…
+    const conLosPisos = conLosPisosDetrasDelNumero(texto);
+    if (conLosPisos) {
+      const conElPisoDetras = this.#buscarTalCual(base, conLosPisos, pistas, true);
+      if (esta(conElPisoDetras)) return conElPisoDetras;
+    }
+    // … y el número delante de la calle (o tras el sitio escrito delante), al final: «5 calle del arenal madrid»,
+    // «madrid 5 calle del arenal». Sin buscar en toda España: el sitio movido no es parte del nombre de la calle.
+    const numero = conElNumeroAlFinal(conLosPisos ?? texto);
+    if (!numero || (numero.antes && !esUnSitio(base, numero.antes))) return talCual;
+    const conElNumeroDetras = this.#buscarTalCual(base, numero.texto, pistas, false);
+    return esta(conElNumeroDetras) ? conElNumeroDetras : talCual;
+  }
+
+  /** Lo escrito, en el orden en que está. */
+  #buscarTalCual(base: Base, texto: string, pistas: Pistas, tambienEnEspana: boolean): Resultado {
     // Sin número ni código postal, si lo escrito es entero un sitio («Pozuelo», «Alcalá de Henares Madrid»), no es una calle.
     if (!/\d/.test(texto) && esUnSitio(base, texto)) return paraLaApi(NINGUNA);
     const cortes = cortesPosibles(texto, pistas).slice(0, CORTES_A_PROBAR);
     // Las lecturas forzadas (el sitio delante) no cuentan como sitio: en «Puerta del Sol, 1» no se ha escrito «Puerta» como pueblo.
-    if (cortes.every((corte) => corte.penalizacion || (!corte.poblacion && !corte.provincia && !corte.codigoPostal))) {
+    const sinSitio = cortes.every(
+      (corte) => corte.penalizacion || (!corte.poblacion && !corte.provincia && !corte.codigoPostal),
+    );
+    if (tambienEnEspana && sinSitio) {
       const enEspana = this.#buscarEnEspana(texto, cortes.length);
       if (enEspana) return enEspana;
     }
@@ -359,14 +381,16 @@ export class Buscador {
     };
     for (const corte of cortesPosibles(texto, pistas).slice(0, CORTES_PARA_PARECIDAS)) {
       const poblacion = corte.poblacion?.trim();
-      // Las lecturas forzadas (el sitio delante: «Puerta del Sol 1» → «Puerta») no sirven para sugerir.
-      if (!poblacion || corte.penalizacion) continue;
+      if (!poblacion) continue;
       const codigo = corte.codigoPostal && esCincoCifras(corte.codigoPostal) ? corte.codigoPostal : '';
       const textoDeProvincia = codigo ? codigo.slice(0, 2) : codigoDeProvincia(corte.provincia ?? '');
       const provincia = textoDeProvincia ? Number(textoDeProvincia) : undefined;
       // La población tal cual o, si no existe, las que más se le parecen («pozuleo» → Pozuelo de Alarcón).
       let sitios = sitiosQueSeLlaman(base, poblacion, provincia).slice(0, SITIOS_PARA_PARECIDAS);
-      if (sitios.length === 0) sitios = municipiosParecidos(base, poblacion, provincia);
+      // Con el sitio fuera de su sitio (delante, o entre la calle y el número), solo un municipio escrito entero: así el
+      // orden no cambia lo que se ofrece, sin leer «Puerta del Sol 1» como la calle «Sol» en un pueblo «Puerta».
+      if (corte.penalizacion) sitios = sitios.filter((sitio) => sitio.como === SITIO_MUNICIPIO);
+      else if (sitios.length === 0) sitios = municipiosParecidos(base, poblacion, provincia);
       const partes = separarCalle(corte.calle);
       const buscada = claveDeCalle(partes.nombre);
       if (contarLetras(buscada) < 3) continue;
@@ -465,7 +489,8 @@ export class Buscador {
 
   /**
    * Con la población fuera de su campo: las últimas 1 a 4 palabras como sitio y lo de delante como calle; si no sale,
-   * el sitio a medio escribir (cada letra del sitio también descarta, como las de la calle: «calle del arenal mad»).
+   * las primeras («madrid calle del aren»); y si no, el sitio a medio escribir detrás (cada letra del sitio también
+   * descarta, como las de la calle: «calle del arenal mad»).
    */
   #sugerirConElSitioAlFinal(
     base: Base,
@@ -484,6 +509,27 @@ export class Buscador {
       if (contarLetras(calle) < LETRAS_PARA_SUGERIR_EN_PROVINCIA) continue;
       const alli = this.#sugerirEnElSitioEscrito(base, consulta, calle, sitio, limite, pistaDeProvincia);
       if (alli) return alli;
+    }
+    // El sitio delante («madrid calle del aren»): solo un municipio escrito entero, que «calle» o «real» no son pueblos.
+    for (let k = Math.min(PALABRAS_DE_SITIO_AL_SUGERIR, palabras.length - 1); k >= 1; k--) {
+      const sitio = palabras.slice(0, k).join(' ');
+      const calle = palabras.slice(k).join(' ');
+      if (contarLetras(calle) < LETRAS_PARA_SUGERIR_EN_PROVINCIA) continue;
+      const municipios = sitiosQueSeLlaman(base, sitio, pistaDeProvincia ? Number(pistaDeProvincia) : undefined).filter(
+        (encontrado) => encontrado.como === SITIO_MUNICIPIO,
+      );
+      if (municipios.length === 0) continue;
+      const alli = this.sugerir({ ...consulta, texto: calle, poblacion: sitio }, limite);
+      if (alli.total > 0) return alli;
+      // «madrid 5 calle del aren»: el número entre el sitio y la calle, detrás (si así, sin moverlo, no había ninguna:
+      // «1 de Mayo» es un nombre).
+      const [primera = '', ...demas] = palabras.slice(k);
+      if (!/^\d{1,4}[a-z]?$/i.test(primera) || demas.length === 0) continue;
+      const conElNumeroDetras = this.sugerir(
+        { ...consulta, texto: [...demas, primera].join(' '), poblacion: sitio },
+        limite,
+      );
+      if (conElNumeroDetras.total > 0) return conElNumeroDetras;
     }
     if (!conSitioAMedias) return null;
     for (let k = Math.min(PALABRAS_DE_SITIO_A_MEDIAS, palabras.length - 1); k >= 1; k--) {
