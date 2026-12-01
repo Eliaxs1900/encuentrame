@@ -9,8 +9,17 @@ import type { Base } from './base.ts';
 import { abrirBase } from './base-sqlite.ts';
 import { Buscador, type OrigenDeLaBase } from './buscador.ts';
 
+/**
+ * El callejero de toda España en Node, con la base SQLite importada: `buscarTexto`, `buscar`, `sugerir` y
+ * `atribucion`.
+ */
 export class Callejero extends Buscador {
-  /** `ruta`: la base importada (`null`: sin callejero). `registrar`: dónde dejar los avisos (falta la base…). */
+  /**
+   * Abre la base solo para leer, cuando hace falta. Si se vuelve a importar, se reabre sola.
+   *
+   * @param ruta - La base importada (`npx encuentrame importar`); `null`, sin callejero (todo responde `sin-base`).
+   * @param registrar - Dónde dejar los avisos, una línea cada uno (no hay base, no se puede abrir); sin él, no se avisa.
+   */
   constructor(ruta: string | null, registrar: (linea: string) => void = () => undefined) {
     super(baseDelFichero(ruta, registrar));
   }

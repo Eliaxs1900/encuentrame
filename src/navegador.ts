@@ -13,6 +13,11 @@ import { Buscador } from './buscador/buscador.ts';
 
 /** Con todos los datos ya en memoria (un trozo del callejero: unos municipios). */
 export class CallejeroEnMemoria extends Buscador {
+  /**
+   * Prepara los datos para buscar.
+   *
+   * @param datos - Los que saca `npx encuentrame exportar --salida datos.json` (o `exportarDatos`), ya leídos.
+   */
   constructor(datos: DatosDelCallejero) {
     const base = baseEnMemoria(datos);
     super(() => base);
@@ -25,6 +30,11 @@ export class CallejeroEnMemoria extends Buscador {
  * `XMLHttpRequest` síncrono (ver demo/trabajador.js).
  */
 export class CallejeroPorTrozos extends Buscador {
+  /**
+   * Carga lo común al empezar, y lo demás según hace falta.
+   *
+   * @param cargar - Devuelve el trozo pedido (`comun`, `provincia-28`, `espana-12`) ya leído, de forma síncrona.
+   */
   constructor(cargar: CargarTrozo) {
     const base = basePorTrozos(cargar);
     super(() => base);

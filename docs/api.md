@@ -4,7 +4,8 @@
 
 Todo sale de `encuentrame`. Lo que no usa nada de Node, y funciona en el navegador, sale también de
 `encuentrame/navegador` (el callejero con los datos en memoria o a trozos), `encuentrame/calle` y
-`encuentrame/provincias`.
+`encuentrame/provincias`. Cada función, clase y tipo lleva su documentación (TSDoc), que el editor enseña al pasar por
+encima: qué hace, cada parámetro y lo que devuelve.
 
 ## Buscar una dirección
 

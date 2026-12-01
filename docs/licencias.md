@@ -72,10 +72,11 @@ su cita. Los GIFs salen de `herramientas/hacer-gifs.mjs` (los fotogramas, y el G
 
 Solo se usan para desarrollar, probar o publicar; no van en el paquete:
 
-| Herramienta                                                                                                               | Para qué                                  | Licencia         |
-| ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ---------------- |
-| [Biome](https://biomejs.dev/)                                                                                             | Formato y revisión del código             | MIT o Apache-2.0 |
-| [TypeScript](https://www.typescriptlang.org/)                                                                             | Comprobar los tipos y compilar `dist/`    | Apache-2.0       |
-| `@types/node`                                                                                                             | Los tipos de Node                         | MIT              |
-| [Vite](https://vite.dev/)                                                                                                 | Servir el ejemplo de StackBlitz           | MIT              |
-| [GitHub Actions](https://github.com/actions) (`checkout`, `setup-node`, `cache`, `upload-pages-artifact`, `deploy-pages`) | Publicar la página (`.github/workflows/`) | MIT              |
+| Herramienta                                                                                                               | Para qué                                           | Licencia         |
+| ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ---------------- |
+| [Biome](https://biomejs.dev/)                                                                                             | Formato y revisión del código                      | MIT o Apache-2.0 |
+| [TypeScript](https://www.typescriptlang.org/)                                                                             | Comprobar los tipos y compilar `dist/`             | Apache-2.0       |
+| TypeScript 5.9 (`typescript-api`)                                                                                         | Comprobar el TSDoc de la API (la 7 no trae su API) | Apache-2.0       |
+| `@types/node`                                                                                                             | Los tipos de Node                                  | MIT              |
+| [Vite](https://vite.dev/)                                                                                                 | Servir el ejemplo de StackBlitz                    | MIT              |
+| [GitHub Actions](https://github.com/actions) (`checkout`, `setup-node`, `cache`, `upload-pages-artifact`, `deploy-pages`) | Publicar la página (`.github/workflows/`)          | MIT              |

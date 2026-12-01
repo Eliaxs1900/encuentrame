@@ -97,7 +97,12 @@ const FORMAS_DE_PROVINCIA: readonly (readonly [forma: string, provincia: string]
 /** Lo que queda de un texto al separarle la provincia del final, y esa provincia si la había. */
 export type TextoSinProvincia = { resto: string; provincia?: string };
 
-/** Si el texto acaba en el nombre de una provincia, la separa: «pozuelo de alarcon madrid» → «pozuelo de alarcon» + Madrid. */
+/**
+ * Si el texto acaba en el nombre de una provincia (oficial o de uso corriente), la separa.
+ *
+ * @param texto - Lo escrito: «pozuelo de alarcon madrid».
+ * @returns Lo de delante y la provincia con su nombre oficial: «pozuelo de alarcon» y «Madrid».
+ */
 export function separarProvincia(texto: string): TextoSinProvincia {
   const plegado = plegar(texto);
   for (const [forma, provincia] of FORMAS_DE_PROVINCIA) {
@@ -118,27 +123,47 @@ function quitarUltimasPalabras(texto: string, cuantas: number): string {
     .replace(/[\s,(-]+$/, '');
 }
 
-/** El código de una provincia por su nombre, oficial o de uso corriente («La Coruña», «Orense», «madrid» → «28»). */
+/**
+ * El código de una provincia por su nombre, oficial o de uso corriente.
+ *
+ * @param nombre - El nombre como venga: «La Coruña», «Orense», «madrid».
+ * @returns El código de dos cifras («28»), o `undefined` si no es una provincia.
+ */
 export function codigoDeProvincia(nombre: string): string | undefined {
   const { resto, provincia } = separarProvincia(nombre);
   if (!provincia || resto) return undefined;
   return Object.entries(PROVINCIAS).find(([, oficial]) => oficial === provincia)?.[0];
 }
 
-/** El nombre oficial de una provincia escrita de cualquier forma («madrid» → «Madrid»), o `undefined`. */
+/**
+ * El nombre oficial de una provincia escrita de cualquier forma.
+ *
+ * @param texto - La provincia como venga: «madrid», «Vizcaya».
+ * @returns El nombre oficial («Madrid», «Bizkaia»), o `undefined` si no es una provincia.
+ */
 export function nombreDeProvincia(texto: string): string | undefined {
   const codigo = codigoDeProvincia(texto);
   return codigo ? PROVINCIAS[codigo] : undefined;
 }
 
-/** La provincia de un municipio por su código del INE (provincia × 1000 + municipio): 28079 → «Madrid». */
+/**
+ * La provincia de un municipio por su código del INE (provincia × 1000 + municipio).
+ *
+ * @param municipio - El código del municipio: 28079.
+ * @returns El nombre oficial de su provincia («Madrid»), o '' si no hay tal provincia.
+ */
 export const provinciaDelMunicipio = (municipio: number): string =>
   PROVINCIAS[String(numeroDeProvincia(municipio)).padStart(2, '0')] ?? '';
 
 /** El código del INE de un municipio es su provincia × 1000 + su número en ella. */
 const MUNICIPIOS_POR_PROVINCIA = 1000;
 
-/** El número de provincia de un municipio por su código del INE: 28079 → 28. */
+/**
+ * El número de provincia de un municipio por su código del INE.
+ *
+ * @param municipio - El código del municipio: 28079.
+ * @returns El número de su provincia: 28.
+ */
 export function numeroDeProvincia(municipio: number): number {
   return Math.floor(municipio / MUNICIPIOS_POR_PROVINCIA);
 }

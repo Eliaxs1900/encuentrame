@@ -7,6 +7,7 @@ import { claseDelTipo, formaDelTipo, TIPO_DELANTE, TIPO_DETRAS, TIPOS_QUE_PIDEN_
 import { claveDeCalle } from './nombres.ts';
 import { PALABRA_DE_PISO } from './texto.ts';
 
+/** La calle por piezas, como la separa `separarCalle`. */
 export type PartesDeCalle = {
   /** El tipo tal y como se escribió («C/», «Avda.», «Rúa»), si se escribió. */
   tipo?: string;
@@ -14,6 +15,7 @@ export type PartesDeCalle = {
   clase?: string;
   /** El tipo iba detrás del nombre (en euskera: «Nagusia kalea»). */
   tipoDetras?: boolean;
+  /** El nombre de la vía, tal cual («del Arenal»). */
   nombre: string;
   /** El número con su letra, como se escribió («12», «12A», «12 B»). */
   numero?: string;
@@ -46,6 +48,9 @@ const OTRO_PORTAL = /^(y)\s+(\d{1,4}[a-z]?)(?![\p{L}\d])\s*,?\s*(.*)$/iu;
 /**
  * Separa la calle en sus piezas. El número es el primero que va solo al final o con piso o puerta detrás: «Calle 3 de
  * Mayo 4» → «3 de Mayo» y 4.
+ *
+ * @param texto - La calle con su número y lo de detrás: «C/ Mayor 3, 2ºB».
+ * @returns El tipo, su clase, el nombre, el número y lo de detrás.
  */
 export function separarCalle(texto: string): PartesDeCalle {
   const { tipo, clase, resto } = leerTipoDelante(texto.trim().replace(/\s+/g, ' '));
@@ -125,7 +130,12 @@ function conTipoDetras(partes: PartesDeCalle): PartesDeCalle {
   };
 }
 
-/** El texto para buscar una calle en el callejero: las palabras que cuentan y el número («puerta sol 1»). */
+/**
+ * El texto para buscar una calle en el callejero: las palabras que cuentan y el número.
+ *
+ * @param partes - La calle por piezas (`separarCalle`).
+ * @returns La clave del nombre y el portal: «Puerta del Sol, 1» → «puerta sol 1».
+ */
 export function textoParaBuscar(partes: PartesDeCalle): string {
   return [claveDeCalle(partes.nombre), partes.portal ?? ''].join(' ').trim();
 }

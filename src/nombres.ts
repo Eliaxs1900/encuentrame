@@ -40,7 +40,12 @@ function palabrasQueCuentan(nombre: string): string[] {
     .filter((palabra) => !PARTICULAS.has(palabra));
 }
 
-/** La clave de un nombre de vía para compararlo: «Calle del Arenal» y «ARENAL» dan «arenal». */
+/**
+ * La clave de un nombre de vía para compararlo: sin tildes, mayúsculas ni partículas.
+ *
+ * @param nombre - El nombre como venga, escrito o del INE.
+ * @returns La clave: «Calle del Arenal» y «ARENAL» dan «arenal»; «Puerta del Sol», «puerta sol».
+ */
 export const claveDeCalle = (nombre: string): string => palabrasQueCuentan(nombre).join(' ');
 
 /** Artículos con los que empieza el nombre de una población, que no cuentan para compararlo. */
@@ -49,6 +54,9 @@ const ARTICULO_DE_POBLACION = /^(a|o|as|os|la|el|los|las|les|l'|l’|es|sa|ses|s
 /**
  * Las claves de una población: plegada y sin el artículo del principio («A Coruña» = «La Coruña» = «coruna»). Con dos
  * nombres separados por barra («Alacant/Alicante»), una por cada uno.
+ *
+ * @param nombre - La población como venga.
+ * @returns Sus claves, una por nombre.
  */
 export function clavesDePoblacion(nombre: string): string[] {
   return nombre
@@ -121,6 +129,9 @@ export function enMayusculasIniciales(texto: string): string {
  *   «Puerta del Sol»; «del arenal» (detrás del tipo) → «del Arenal»;
  * - con mayúsculas puestas a propósito en alguna palabra que no es la primera → tal cual: «Paseo de La Castellana».
  * El artículo del principio es parte del nombre («Las Huertas»); la preposición, no («de la Castellana»).
+ *
+ * @param nombre - El nombre de la vía, sin el tipo.
+ * @returns El nombre bien escrito, con los números romanos, las siglas y la ele geminada en su forma.
  */
 export function nombreBienEscrito(nombre: string): string {
   const siglas = new Set<string>();
@@ -206,7 +217,12 @@ function conLasMayusculasDe(palabra: string, modelo: string): string {
 /** Las piezas de una calle para escribirla. */
 export type CalleParaEscribir = { tipo?: string; nombre: string; numero?: string; sinNumero?: boolean; resto?: string };
 
-/** La calle escrita como se pone en una dirección postal: «Calle del Arenal, 5, 2ºB». */
+/**
+ * La calle escrita como se pone en una dirección postal.
+ *
+ * @param calle - El tipo, el nombre, el número (o «sin número») y lo de detrás, ya bien escritos.
+ * @returns «Calle del Arenal, 5, 2ºB».
+ */
 export function escribirCalle({ tipo, nombre, numero, sinNumero, resto }: CalleParaEscribir): string {
   const cabeza = [tipo, nombre].filter(Boolean).join(' ');
   const numeroEscrito = numero ?? (sinNumero ? 's/n' : '');
@@ -220,6 +236,9 @@ const ARTICULO_DEL_INE = /^(.*?)\s*\((EL|LA|LOS|LAS|LES|A|O|OS|AS|L'|ELS|ES|SA|S
  * El nombre de un municipio o un lugar como se escribe, a partir del del INE: «CORUÑA (A)» → «A Coruña»;
  * «CASTELLÓ DE LA PLANA/CASTELLÓN DE LA PLANA» → «Castelló de la Plana/Castellón de la Plana». Lo de entre paréntesis
  * que no es un artículo se queda donde está: «ARAVACA (SAN ANTONIO)» → «Aravaca (San Antonio)».
+ *
+ * @param delINE - El nombre como lo trae el INE.
+ * @returns El nombre como se escribe.
  */
 export function nombreDeMunicipio(delINE: string): string {
   return delINE.trim().split('/').map(escribirPiezaDeMunicipio).join('/');
@@ -235,7 +254,10 @@ function escribirPiezaDeMunicipio(pieza: string): string {
 
 /**
  * La clave de un lugar (entidad o núcleo de población) para buscarlo: sin tildes, sin el artículo y sin lo de entre
- * paréntesis que no sea artículo («ARAVACA (SAN ANTONIO)» → «aravaca»; «ESCORIAL (EL)» → «escorial»).
+ * paréntesis que no sea artículo.
+ *
+ * @param delINE - El nombre como lo trae el INE.
+ * @returns La clave: «ARAVACA (SAN ANTONIO)» → «aravaca»; «ESCORIAL (EL)» → «escorial».
  */
 export const claveDeLugar = (delINE: string): string =>
   (clavesDePoblacion(nombreDeMunicipio(delINE).replace(/\s*\([^)]*\)/g, ''))[0] ?? '').trim();

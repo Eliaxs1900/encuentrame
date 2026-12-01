@@ -22,8 +22,11 @@ export type Direccion = {
  */
 export type Estado = 'encontrada' | 'elegir' | 'parecidas' | 'ninguna' | 'sin-base';
 
+/** Lo que responden `buscarTexto` y `buscar`. */
 export type Resultado = {
+  /** Qué ha encontrado (`Estado`). */
   estado: Estado;
+  /** Las direcciones: una si `encontrada`, de 2 a 8 si `elegir`, hasta 6 si `parecidas`; ninguna en lo demás. */
   resultados: Direccion[];
   /** `falta-poblacion`: la calle existe, pero en demasiados sitios; hay que escribir la población. */
   pista?: 'falta-poblacion';

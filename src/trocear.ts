@@ -13,6 +13,7 @@ import { PALABRA_DE_PISO, plegar } from './texto.ts';
 /** Lo que ya hay en otros campos del formulario: vale de pista si lo escrito no trae sitio. */
 export type Pistas = { codigoPostal?: string; poblacion?: string; provincia?: string };
 
+/** Una forma de leer lo escrito: qué es la calle y qué el sitio. */
 export type Corte = {
   /** La calle con su número y su piso, como la entiende `separarCalle` («calle del arenal 5, 2ºB»). */
   calle: string;
@@ -20,6 +21,7 @@ export type Corte = {
   poblacion?: string;
   /** Lo que podría ser la provincia. */
   provincia?: string;
+  /** El código postal escrito, esté donde esté. */
   codigoPostal?: string;
   /** Lo que pierde este corte frente a los normales: el sitio escrito delante de la calle o entre ella y el número. */
   penalizacion?: number;
@@ -51,7 +53,12 @@ const PALABRAS_DE_SITIO = 4;
 /** Ídem sin número, que no separa la calle del sitio: se prueban más. */
 const PALABRAS_DE_SITIO_SIN_NUMERO = 5;
 
-/** Las palabras de lo escrito: sin comas, guiones sueltos ni «·»; «nº10» y «n.º 10» quedan como el número. */
+/**
+ * Las palabras de lo escrito: sin comas, guiones sueltos ni «·».
+ *
+ * @param texto - Lo escrito.
+ * @returns Las palabras, con «nº10» y «n.º 10» como el número solo.
+ */
 export function palabrasDeLaDireccion(texto: string): string[] {
   return texto
     .replace(/[,;·|()]+/g, ' ')
@@ -65,6 +72,10 @@ export function palabrasDeLaDireccion(texto: string): string[] {
 /**
  * Los cortes posibles de lo escrito. Con número, la calle es lo de antes y el sitio lo de después (saltando el piso);
  * sin número, se prueba con las últimas palabras como sitio. El código postal, esté donde esté, se aparta.
+ *
+ * @param texto - Lo escrito.
+ * @param pistas - Lo que hay en los demás campos: completan el sitio si lo escrito no lo trae.
+ * @returns Los cortes, del más probable al menos.
  */
 export function cortesPosibles(texto: string, pistas: Pistas = {}): Corte[] {
   // Lo de dentro de un paréntesis puede ser parte del nombre (el INE lo guarda sin él) o el sitio («Madrid

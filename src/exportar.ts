@@ -14,6 +14,7 @@ import type { DatosDelCallejero } from './buscador/base-en-memoria.ts';
 import type { TrozoComun, TrozoDeVias } from './buscador/base-por-trozos.ts';
 import { VERSION_TABLAS, VIAS_POR_MUNICIPIO, VIAS_POR_PROVINCIA } from './esquema.ts';
 
+/** Qué exportar con `exportarDatos`. */
 export type OpcionesDeExportacion = {
   /** Los códigos de municipio (provincia y municipio: 28079 es Madrid). Sin ellos, todos. */
   municipios?: number[];
@@ -48,6 +49,14 @@ const tramo = (f: Fila): DatosDelCallejero['tramos'][number] => [
   Number(f.cp),
 ];
 
+/**
+ * Los datos de la base para tenerlos en memoria (`CallejeroEnMemoria`), de una pieza: todos los municipios y, de los
+ * pedidos, sus vías, tramos, lugares y códigos postales.
+ *
+ * @param ruta - La base importada.
+ * @param opciones - `municipios`: solo los de estos (sin ellos, todos).
+ * @returns Los datos, listos para `JSON.stringify`.
+ */
 export function exportarDatos(ruta: string, { municipios }: OpcionesDeExportacion = {}): DatosDelCallejero {
   const db = new DatabaseSync(ruta, { readOnly: true });
   try {
@@ -97,6 +106,7 @@ export function exportarDatos(ruta: string, { municipios }: OpcionesDeExportacio
   }
 }
 
+/** Cómo cortar los trozos de `exportarPorTrozos`. */
 export type OpcionesDeLosTrozos = {
   /** Cuántas vías lleva cada trozo de España (las de la clave buscada se cargan de una vez). */
   viasPorTrozo?: number;
@@ -107,6 +117,11 @@ export type OpcionesDeLosTrozos = {
  * `espana-N.json`. Es lo que carga `CallejeroPorTrozos` en el navegador, poco a poco.
  *
  *     npx encuentrame exportar --base callejero.db --trozos carpeta
+ *
+ * @param ruta - La base importada.
+ * @param carpeta - Dónde dejar los trozos (se crea si no está).
+ * @param opciones - `viasPorTrozo`: cuántas vías lleva cada trozo de España (4.000).
+ * @returns Cuántos ficheros y cuántos bytes en total.
  */
 export function exportarPorTrozos(
   ruta: string,

@@ -64,9 +64,10 @@
     "LICENCIA"
   ],
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && node node_modules/typescript/bin/tsc -p tsconfig.build.json",
+    "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.json",
     "lint": "biome check .",
+    "tsdoc": "node herramientas/comprobar-tsdoc.mjs",
     "format": "biome check --write .",
     "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
     "prepare": "npm run build"
@@ -74,6 +75,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
     "@types/node": "26.6.6",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "typescript-api": "npm:typescript@5.9.3"
   }
 }
