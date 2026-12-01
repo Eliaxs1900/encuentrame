@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -127,6 +127,9 @@ describe('el contrato por HTTP', () => {
   let direccion = '';
   let cerrar: () => void = () => undefined;
   before(async () => {
+    // Una carpeta de verdad que servir, al lado de la base (que no se ha de poder pedir).
+    mkdirSync(join(carpeta, 'demo'), { recursive: true });
+    writeFileSync(join(carpeta, 'demo', 'index.html'), '<p>la demo</p>');
     const servidor = crearServidor(new Callejero(ruta), { estaticos: { '/demo/': join(carpeta, 'demo') } });
     await new Promise<void>((listo) => servidor.listen(0, '127.0.0.1', listo));
     direccion = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
@@ -140,6 +143,16 @@ describe('el contrato por HTTP', () => {
     assert.equal(respuesta.status, 200);
     assert.equal(respuesta.headers.get('access-control-allow-origin'), '*');
     assert.deepEqual(await respuesta.json(), new Callejero(ruta).buscarTexto('mayor 3 madrid'));
+  });
+
+  test('buscar y sugerir por HTTP: lo mismo que la librería', async () => {
+    const callejero = new Callejero(ruta);
+    const consulta = { calle: 'Calle del Arenal, 5', poblacion: 'Madrid' };
+    const buscada = await preguntar(JSON.stringify({ operacion: 'buscar', argumentos: [consulta] }));
+    assert.deepEqual(await buscada.json(), callejero.buscar(consulta));
+    const escrita = { texto: 'are', poblacion: 'Madrid' };
+    const sugeridas = await preguntar(JSON.stringify({ operacion: 'sugerir', argumentos: [escrita, 1] }));
+    assert.deepEqual(await sugeridas.json(), callejero.sugerir(escrita, 1));
   });
 
   test('lo que no es una consulta del contrato: 400', async () => {
@@ -187,9 +200,24 @@ describe('el contrato por HTTP', () => {
     assert.equal(respuesta.status, 200);
   });
 
-  test('no sirve nada fuera de sus carpetas', async () => {
-    for (const ruta of ['/demo/../callejero.db', '/demo/%2e%2e/callejero.db', '/callejero.db'])
-      assert.equal((await fetch(`${direccion}${ruta}`)).status, 404, ruta);
+  test('sirve los ficheros de sus carpetas', async () => {
+    for (const pedida of ['/demo/', '/demo/index.html']) {
+      const respuesta = await fetch(`${direccion}${pedida}`);
+      assert.equal(respuesta.status, 200, pedida);
+      assert.equal(respuesta.headers.get('content-type'), 'text/html; charset=utf-8');
+      assert.equal(await respuesta.text(), '<p>la demo</p>');
+    }
+  });
+
+  test('no sirve nada fuera de sus carpetas, aunque exista', async () => {
+    assert.ok(existsSync(ruta));
+    for (const pedida of [
+      '/demo/%2e%2e/callejero.db',
+      '/demo/..%2fcallejero.db',
+      '/demo/%2e%2e%2fcallejero.db',
+      '/callejero.db',
+    ])
+      assert.equal((await fetch(`${direccion}${pedida}`)).status, 404, pedida);
   });
 });
 

@@ -3,7 +3,7 @@
  */
 import type { PartesDeCalle } from '../calle.ts';
 import { claseDelTipo, TIPOS_QUE_PIDEN_MARCA } from '../diccionario-tipos.ts';
-import { plegar } from '../texto.ts';
+import { llevaMarcaDeAbreviatura, plegar } from '../texto.ts';
 
 export type Lecturas = {
   /** Todas, empezando por la principal (la de `separarCalle`). */
@@ -11,9 +11,6 @@ export type Lecturas = {
   /** Las que se quedan el número dentro del nombre: si casan, son más concretas que la que lo toma por portal. */
   conElNumeroEnElNombre: ReadonlySet<PartesDeCalle>;
 };
-
-/** Un tipo con punto, barra o «º» ya no puede ser parte del nombre: «Avda.», «C/», «Pº». */
-const TIPO_CON_MARCA = /[./\\º]/;
 
 export function lecturasPosibles(principal: PartesDeCalle): Lecturas {
   const todas: PartesDeCalle[] = [principal];
@@ -31,7 +28,7 @@ export function lecturasPosibles(principal: PartesDeCalle): Lecturas {
 
 /** El tipo escrito sin punto ni barra, también como parte del nombre: «Barrio Alto», «Monte Carmelo». */
 function conElTipoEnElNombre(partes: PartesDeCalle): PartesDeCalle | null {
-  if (!partes.tipo || TIPO_CON_MARCA.test(partes.tipo)) return null;
+  if (!partes.tipo || llevaMarcaDeAbreviatura(partes.tipo)) return null;
   const nombre = partes.tipoDetras ? `${partes.nombre} ${partes.tipo}` : `${partes.tipo} ${partes.nombre}`;
   return { ...partes, tipo: undefined, clase: undefined, tipoDetras: undefined, nombre };
 }

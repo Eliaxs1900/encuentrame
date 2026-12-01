@@ -3,7 +3,7 @@
  * partículas («Calle del Arenal» = «ARENAL», «Carrer de l'Hospital» = «HOSPITAL (DE L')»), y cómo se escriben bien
  * para enseñarlos («calle del arenal» → «Calle del Arenal»). No depende de Node: vale también en el navegador.
  */
-import { plegar } from './texto.ts';
+import { llevaTildes, plegar } from './texto.ts';
 
 /**
  * Partículas de los nombres de vía en las lenguas de España (normas del IGN, Optimot y Euskaltzaindia): castellano (de,
@@ -61,10 +61,6 @@ export function clavesDePoblacion(nombre: string): string[] {
     )
     .filter(Boolean);
 }
-
-/** ¿Es la misma población? Por cualquiera de sus nombres. */
-export const mismaPoblacion = (una: string, otra: string): boolean =>
-  clavesDePoblacion(una).some((clave) => clavesDePoblacion(otra).includes(clave));
 
 /** Artículos que pueden ir delante del nombre de una vía o detrás, entre paréntesis, como los escribe el INE. */
 const ARTICULOS_DE_CALLE: ReadonlySet<string> = new Set(
@@ -181,8 +177,6 @@ function escribirPalabra(palabra: string, posicion: number, esLaUltima: boolean)
   return PARTICULAS_EN_MINUSCULA.has(minuscula) ? minuscula : conMayusculaInicial(palabra);
 }
 
-const TILDES = /[̀-ͯ]/;
-
 /**
  * Las tildes del nombre oficial en lo que se escribió sin ellas: «carrer de provenca» + «PROVENÇA» → «carrer de
  * provença». Las palabras escritas con tilde se respetan, y cada una conserva sus mayúsculas.
@@ -194,7 +188,7 @@ export function conTildesDe(escrito: string, oficial: string): string {
   for (const palabra of oficial.toLowerCase().match(/\p{L}+l[.·]l\p{L}+/gu) ?? [])
     conTilde.set(plegar(palabra), palabra.replace(/l[.·]l/, 'l·l'));
   return escrito.replace(/\p{L}+/gu, (palabra) => {
-    if (TILDES.test(palabra.normalize('NFD'))) return palabra;
+    if (llevaTildes(palabra)) return palabra;
     const oficialDeLaPalabra = conTilde.get(plegar(palabra));
     if (!oficialDeLaPalabra || oficialDeLaPalabra === palabra.toLowerCase()) return palabra;
     if (oficialDeLaPalabra.length !== palabra.length) return oficialDeLaPalabra;

@@ -24,25 +24,25 @@ const MISMA_CLASE: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** Abreviaturas que se escriben a mano y el INE no tiene. */
+// Solo las que el INE no trae: una forma que ya está en `CLASES_TIPO_VIA` se queda con su clase (`ponerSiFalta`). Por
+// eso no están «cal», «pas», «cra» ni «bda»: son de otros tipos del INE (calella, pas, carrera y bajada).
 const ABREVIATURAS_A_MANO: Readonly<Record<string, readonly string[]>> = {
-  calle: ['cl', 'cll', 'cal', 'cr', 'r', 'k', 'kl'],
+  calle: ['cl', 'cll', 'cr', 'r', 'k', 'kl'],
   avenida: ['avd', 'avnda', 'etorb'],
-  plaza: ['pza', 'plza', 'pç', 'pr', 'pl'],
-  paseo: ['pº', 'p.º', 'po', 'ps', 'pso', 'pseo', 'pas'],
+  plaza: ['pza', 'plza', 'pç', 'pr'],
+  paseo: ['pº', 'p.º', 'po', 'ps', 'pso', 'pseo'],
   camino: ['cno', 'cam', 'cmo'],
-  carretera: ['crta', 'cra', 'ctra'],
-  travesia: ['tr', 'trv', 'trva'],
+  carretera: ['crta'],
+  travesia: ['tr', 'trv'],
   pasaje: ['pje', 'psje'],
-  urbanizacion: ['urb', 'urbz'],
-  barrio: ['bº', 'bo', 'bª', 'bda'],
+  urbanizacion: ['urbz'],
+  barrio: ['bº', 'bo', 'bª'],
   ronda: ['rda'],
-  glorieta: ['gta'],
-  callejon: ['cjon', 'cllon'],
+  callejon: ['cjon'],
   lugar: ['lg', 'lugr'],
-  poligono: ['pol', 'pgno', 'polig', 'poligono industrial', 'pi'],
+  poligono: ['pol', 'pgno', 'poligono industrial', 'pi'],
   cuesta: ['cta'],
   parque: ['pq', 'prq'],
-  rambla: ['rbla'],
   // «DISEM» es un código del INE sin descripción en TiposVia.csv.
   disem: ['diseminado', 'diseminados', 'dsdo'],
 };

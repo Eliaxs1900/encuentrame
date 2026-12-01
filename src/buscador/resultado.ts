@@ -6,7 +6,7 @@ import { type PartesDeCalle, separarCalle } from '../calle.ts';
 import { tipoConMayuscula, tipoParaMostrar } from '../diccionario-tipos.ts';
 import { conTildesDe, escribirCalle, nombreBienEscrito } from '../nombres.ts';
 import { provinciaDelMunicipio } from '../provincias.ts';
-import { codigoPostalConCeros, llevaTildes, plegar } from '../texto.ts';
+import { codigoPostalConCeros, llevaMarcaDeAbreviatura, llevaTildes, plegar } from '../texto.ts';
 import type { Direccion, Resultado } from '../tipos.ts';
 import type { Via } from './base.ts';
 import type { Decision, Encontrada } from './puntuacion.ts';
@@ -25,7 +25,7 @@ function tipoQueSeEnsena(escrito: string | undefined, oficial: string): string |
   if (plegar(escrito) === 'c') return 'C/';
   const delCallejero = oficial ? tipoParaMostrar(oficial) : '';
   if (!delCallejero) return tipoConMayuscula(escrito);
-  const sigla = escrito.length <= LARGO_DE_UNA_SIGLA && !/[./\\º]/.test(escrito);
+  const sigla = escrito.length <= LARGO_DE_UNA_SIGLA && !llevaMarcaDeAbreviatura(escrito);
   const elMismoSinTildes = plegar(escrito) === plegar(delCallejero) && !llevaTildes(escrito);
   return sigla || elMismoSinTildes ? delCallejero : tipoConMayuscula(escrito);
 }

@@ -22,7 +22,7 @@ export { Callejero } from './buscador/callejero.ts';
 export type { PartesDeCalle } from './calle.ts';
 export { separarCalle, textoParaBuscar } from './calle.ts';
 export { VERSION_TABLAS } from './esquema.ts';
-export type { OpcionesDeExportacion } from './exportar.ts';
+export type { OpcionesDeExportacion, OpcionesDeLosTrozos } from './exportar.ts';
 export { exportarDatos, exportarPorTrozos } from './exportar.ts';
 export type { FuentesDelINE, InfoDeLaBase, Informe, OpcionesDeImportacion } from './importar.ts';
 export {

@@ -8,17 +8,9 @@
  *   contiene. Si el número no está en ningún tramo, la vía con sus códigos postales.
  * - Una → `encontrada`; varias → `elegir`; ninguna → `ninguna`. Sin base → `sin-base`.
  */
-import {
-  type Candidata,
-  candidata,
-  type Escrito,
-  filtrarCandidatas,
-  leerEscrito,
-  nivel,
-  nombreOficialHablado,
-} from '../autocompletado.ts';
+import { type Candidata, candidata, nombreOficialHablado } from '../autocompletado.ts';
 import { type PartesDeCalle, separarCalle } from '../calle.ts';
-import { claseDelTipo, tipoParaMostrar } from '../diccionario-tipos.ts';
+import { claseDelTipo } from '../diccionario-tipos.ts';
 import { municipioDeLaVia, VIAS_POR_MUNICIPIO, VIAS_POR_PROVINCIA } from '../esquema.ts';
 import {
   articuloDeCalle,
@@ -28,14 +20,13 @@ import {
   escribirCalle,
   nombreBienEscrito,
 } from '../nombres.ts';
-import { codigoDeProvincia, provinciaDelMunicipio } from '../provincias.ts';
+import { codigoDeProvincia, numeroDeProvincia, provinciaDelMunicipio } from '../provincias.ts';
 import {
   codigoPostalConCeros,
   conLosSignosEnSuForma,
   contarLetras,
   contarLetrasYCifras,
   esCincoCifras,
-  plegar,
 } from '../texto.ts';
 import type { Consulta, ConsultaDeSugerencias, Direccion, Resultado, Sugerencias } from '../tipos.ts';
 import { type Corte, conElNumeroAlFinal, conLosPisosDetrasDelNumero, cortesPosibles, type Pistas } from '../trocear.ts';
@@ -55,12 +46,19 @@ import {
   nivelDelSitio,
   puntuar,
   SIN_NUMERO_PEDIDO,
-  SITIO_CODIGO_POSTAL,
   SITIO_MUNICIPIO,
   SITIO_PROVINCIA,
 } from './puntuacion.ts';
 import { direccionDe, paraLaApi, sinRepetir, sinVia, unaVezCadaVia } from './resultado.ts';
-import { esUnSitio, municipiosParecidos, type Sitio, sitiosQueSeLlaman } from './sitios.ts';
+import {
+  codigoYProvincia,
+  esUnSitio,
+  municipiosParecidos,
+  type Sitio,
+  sitioDeLaProvincia,
+  sitiosQueSeLlaman,
+} from './sitios.ts';
+import { Sugeridor } from './sugerencias.ts';
 
 /** Una decisión con su puntuación (`puntuacion.ts`): de varias lecturas, gana la más baja. */
 type Puntuada = Decision & { puntuacion: number };
@@ -76,9 +74,8 @@ const CORTES_PARA_PARECIDAS = 12;
 const PARECIDAS_COMO_MUCHO = 6;
 const PARECIDO_MINIMO = 0.65;
 const DISTANCIA_A_LA_MEJOR = 0.2;
-/** Poblaciones escritas que se miran para las parecidas, y para el autocompletado. */
+/** Poblaciones escritas que se miran para las parecidas. */
 const SITIOS_PARA_PARECIDAS = 5;
-const SITIOS_PARA_SUGERIR = 40;
 /** Las vías de cuántos municipios se guardan para el autocompletado (se escribe letra a letra en el mismo sitio). */
 const MUNICIPIOS_GUARDADOS = 16;
 /** Sin sitio dado, una vía sin tramos toma los códigos de su municipio si son, como mucho, estos. */
@@ -86,22 +83,6 @@ const CODIGOS_DEL_MUNICIPIO_COMO_MUCHO = 3;
 /** Letras mínimas de la calle: sin sitio, 3; con población o código postal, una basta («calle Pi 5», «N-240 2»). */
 const LETRAS_MINIMAS_SIN_SITIO = 3;
 const LETRAS_MINIMAS_CON_SITIO = 1;
-/** Para sugerir: con la provincia, 2 letras; en toda España, 3. */
-const LETRAS_PARA_SUGERIR_EN_PROVINCIA = 2;
-const LETRAS_PARA_SUGERIR_EN_ESPANA = 3;
-/** Hasta cuántas palabras del final se prueban como el sitio de una sugerencia. */
-const PALABRAS_DE_SITIO_AL_SUGERIR = 4;
-/** Con el sitio a medio escribir detrás («pintor fortuny bar»): hasta cuántas palabras pueden ser del sitio. */
-const PALABRAS_DE_SITIO_A_MEDIAS = 3;
-/** Y cuántas letras ha de tener, al menos, la calle de delante. */
-const LETRAS_DE_CALLE_CON_SITIO_A_MEDIAS = 3;
-/** Si más poblaciones que estas empiezan por el sitio a medio escribir, se filtra entre las calles de toda España. */
-const POBLACIONES_A_MEDIAS = 60;
-/** Cuántas sugerencias de toda España se miran para quedarse con las de un sitio a medio escribir. */
-const SUGERENCIAS_PARA_EL_SITIO_A_MEDIAS = 200;
-
-/** Para el autocompletado, por dentro: sin seguir con el sitio a medias, o solo en unas poblaciones. */
-type SugerirPorDentro = { conSitioAMedias?: boolean; poblaciones?: Sitio[] };
 
 /** Una vía que casa con una lectura, antes de mirar el número. */
 type Acierto = {
@@ -117,14 +98,6 @@ type AciertoConTramos = Acierto & { usados: Tramo[] };
 /** Dónde buscar: un intervalo de códigos de vía y su sitio, o `null` si es la provincia o España entera. */
 type Intervalo = { desde: number; hasta: number; sitio: Sitio | null };
 
-/** El código postal escrito (si es de 5 cifras), y la provincia: la del código postal o la escrita. */
-function codigoYProvincia(codigoEscrito: string | undefined, provinciaEscrita: string | undefined) {
-  const escrito = codigoEscrito?.trim() ?? '';
-  const codigoPostal = esCincoCifras(escrito) ? Number(escrito) : undefined;
-  const textoDeProvincia = codigoPostal ? escrito.slice(0, 2) : codigoDeProvincia(provinciaEscrita ?? '');
-  return { escrito, codigoPostal, provincia: textoDeProvincia ? Number(textoDeProvincia) : undefined };
-}
-
 /** ¿Está el portal en el tramo de su lado (impares o pares)? */
 const enElTramo = (portal: number | undefined) => (tramo: Tramo) =>
   portal !== undefined &&
@@ -138,11 +111,16 @@ export type OrigenDeLaBase = () => Base | null;
 export class Buscador {
   readonly #origen: OrigenDeLaBase;
   #ultimaBase: Base | null = null;
-  /** Las vías de los últimos municipios pedidos en el autocompletado (de la base de ahora). */
+  /** Las vías de los últimos municipios pedidos (de la base de ahora), para las parecidas y el autocompletado. */
   readonly #viasDeMunicipio = new Map<number, Candidata[]>();
+  readonly #sugeridor: Sugeridor;
 
   constructor(origen: OrigenDeLaBase) {
     this.#origen = origen;
+    this.#sugeridor = new Sugeridor(
+      () => this.#laBase(),
+      (base, municipio) => this.#viasDelMunicipio(base, municipio),
+    );
   }
 
   /** La atribución de la base que hay, que pide la licencia del INE, o `null` si no hay base. */
@@ -350,7 +328,7 @@ export class Buscador {
     const clave = claveDeLugar(partes.nombre);
     if (clave.length < 3) return null;
     const permitidos = sitios ? new Set(sitios.map((sitio) => sitio.municipio)) : null;
-    const enLaProvincia = (municipio: number) => provincia === undefined || Math.floor(municipio / 1000) === provincia;
+    const enLaProvincia = (municipio: number) => provincia === undefined || numeroDeProvincia(municipio) === provincia;
     const encontradas: Encontrada[] = [];
     for (const lugar of base.lugares(clave)) {
       if (permitidos ? !permitidos.has(lugar.municipio) : !enLaProvincia(lugar.municipio)) continue;
@@ -422,248 +400,25 @@ export class Buscador {
   }
 
   /**
-   * El autocompletado mientras se escribe la calle (`autocompletado.ts`): en el sitio de los campos (población, código
+   * El autocompletado mientras se escribe la calle (`sugerencias.ts`): en el sitio de los campos (población, código
    * postal o provincia), las vías que siguen valiendo con lo escrito, las `limite` primeras y cuántas son. Sin sitio y
    * con pocas letras no se sugiere (en toda España, «Calle M» son miles).
    */
   sugerir(consulta: ConsultaDeSugerencias, limite = 8): Sugerencias {
-    return this.#sugerir(consulta, Math.max(0, limite), {});
-  }
-
-  #sugerir(escrita: ConsultaDeSugerencias, limite: number, porDentro: SugerirPorDentro): Sugerencias {
-    const consulta = {
-      ...escrita,
-      texto: conLosSignosEnSuForma(escrita.texto),
-      poblacion: escrita.poblacion === undefined ? undefined : conLosSignosEnSuForma(escrita.poblacion),
-    };
-    const conSitioAMedias = porDentro.conSitioAMedias ?? true;
-    const base = this.#laBase();
-    if (!base) return { estado: 'sin-base', total: 0, resultados: [] };
-    const conSitioTrasLaComa = this.#sugerirConElSitioTrasLaComa(base, consulta, limite, conSitioAMedias);
-    if (conSitioTrasLaComa) return conSitioTrasLaComa;
-    const escrito = leerEscrito(consulta.texto);
-    if (!escrito) return { estado: 'ok', total: 0, resultados: [] };
-    const {
-      escrito: codigoEscrito,
-      codigoPostal,
-      provincia,
-    } = codigoYProvincia(consulta.codigoPostal, consulta.provincia);
-    const candidatas = this.#candidatas(base, escrito, consulta.poblacion?.trim(), provincia, porDentro.poblaciones);
-    if ('estado' in candidatas) return candidatas;
-
-    let quedan = filtrarCandidatas(escrito, candidatas.vias);
-    // El código postal escrito descarta también: solo las vías con algún tramo en él (todas: si no, el total depende de
-    // si se ha escrito la población).
-    if (codigoPostal) quedan = quedan.filter((via) => base.tramos(via.id).some((tramo) => tramo.cp === codigoPostal));
-    const resultados = quedan.slice(0, limite).map((via) => {
-      const sitio = candidatas.sitioDe.get(via.id) ?? sitioDeLaProvincia(base, via.id, undefined);
-      return sugerencia(base, via, sitio, codigoPostal ? codigoEscrito : undefined);
-    });
-    // El sitio escrito al final, en el propio texto («Calle del Arenal madrid»): solo si todo el texto, como calle, no
-    // casa bien (si no, el final del nombre de una calle podría leerse como un pueblo).
-    const casaBien = quedan.some((via) => (nivel(escrito, via) ?? 2) <= 1);
-    if (!casaBien && !consulta.poblacion?.trim() && !consulta.codigoPostal?.trim()) {
-      const conSitioAlFinal = this.#sugerirConElSitioAlFinal(base, consulta, limite, conSitioAMedias);
-      if (conSitioAlFinal) return conSitioAlFinal;
-    }
-    return { estado: 'ok', total: quedan.length, resultados };
+    return this.#sugeridor.sugerir(consulta, limite);
   }
 
   /**
-   * Lo de detrás de la última coma, si no hay población en su campo, es el sitio: «calle del arenal, madrid»; o, a medio
-   * escribir, el principio de uno: «calle del arenal, mad».
+   * Las vías de un municipio, preparadas para comparar. Se guardan las de los últimos municipios pedidos: el `Map`
+   * guarda el orden, el que se vuelve a pedir pasa al final y, si sobran, sale el que lleva más tiempo sin pedirse.
    */
-  #sugerirConElSitioTrasLaComa(
-    base: Base,
-    consulta: ConsultaDeSugerencias,
-    limite: number,
-    conSitioAMedias: boolean,
-  ): Sugerencias | null {
-    const coma = consulta.texto.lastIndexOf(',');
-    if (coma <= 0 || consulta.poblacion?.trim() || consulta.codigoPostal?.trim()) return null;
-    const despues = consulta.texto.slice(coma + 1).trim();
-    if (!despues || /^\d+$/.test(despues)) return null;
-    const antes = consulta.texto.slice(0, coma);
-    return (
-      this.#sugerirEnElSitioEscrito(base, consulta, antes, despues, limite) ??
-      (conSitioAMedias ? this.#sugerirConElSitioAMedias(base, consulta, antes, despues, limite) : null)
-    );
-  }
-
-  /**
-   * Con la población fuera de su campo: las últimas 1 a 4 palabras como sitio y lo de delante como calle; si no sale,
-   * las primeras («madrid calle del aren»); y si no, el sitio a medio escribir detrás (cada letra del sitio también
-   * descarta, como las de la calle: «calle del arenal mad»).
-   */
-  #sugerirConElSitioAlFinal(
-    base: Base,
-    consulta: ConsultaDeSugerencias,
-    limite: number,
-    conSitioAMedias: boolean,
-  ): Sugerencias | null {
-    const palabras = consulta.texto
-      .replace(/[,;()]/g, ' ')
-      .trim()
-      .split(/\s+/);
-    const pistaDeProvincia = codigoDeProvincia(consulta.provincia ?? '');
-    for (let k = Math.min(PALABRAS_DE_SITIO_AL_SUGERIR, palabras.length - 1); k >= 1; k--) {
-      const sitio = palabras.slice(-k).join(' ');
-      const calle = palabras.slice(0, -k).join(' ');
-      if (contarLetras(calle) < LETRAS_PARA_SUGERIR_EN_PROVINCIA) continue;
-      const alli = this.#sugerirEnElSitioEscrito(base, consulta, calle, sitio, limite, pistaDeProvincia);
-      if (alli) return alli;
-    }
-    // El sitio delante («madrid calle del aren»): solo un municipio escrito entero, que «calle» o «real» no son pueblos.
-    for (let k = Math.min(PALABRAS_DE_SITIO_AL_SUGERIR, palabras.length - 1); k >= 1; k--) {
-      const sitio = palabras.slice(0, k).join(' ');
-      const calle = palabras.slice(k).join(' ');
-      if (contarLetras(calle) < LETRAS_PARA_SUGERIR_EN_PROVINCIA) continue;
-      const municipios = sitiosQueSeLlaman(base, sitio, pistaDeProvincia ? Number(pistaDeProvincia) : undefined).filter(
-        (encontrado) => encontrado.como === SITIO_MUNICIPIO,
-      );
-      if (municipios.length === 0) continue;
-      const alli = this.sugerir({ ...consulta, texto: calle, poblacion: sitio }, limite);
-      if (alli.total > 0) return alli;
-      // «madrid 5 calle del aren»: el número entre el sitio y la calle, detrás (si así, sin moverlo, no había ninguna:
-      // «1 de Mayo» es un nombre).
-      const [primera = '', ...demas] = palabras.slice(k);
-      if (!/^\d{1,4}[a-z]?$/i.test(primera) || demas.length === 0) continue;
-      const conElNumeroDetras = this.sugerir(
-        { ...consulta, texto: [...demas, primera].join(' '), poblacion: sitio },
-        limite,
-      );
-      if (conElNumeroDetras.total > 0) return conElNumeroDetras;
-    }
-    if (!conSitioAMedias) return null;
-    for (let k = Math.min(PALABRAS_DE_SITIO_A_MEDIAS, palabras.length - 1); k >= 1; k--) {
-      const alli = this.#sugerirConElSitioAMedias(
-        base,
-        consulta,
-        palabras.slice(0, -k).join(' '),
-        palabras.slice(-k).join(' '),
-        limite,
-      );
-      if (alli) return alli;
-    }
-    return null;
-  }
-
-  /**
-   * La calle con el sitio a medio escribir detrás («pintor fortuny bar», «calle mayor sant cugat del v»): si hay pocas
-   * poblaciones cuyo nombre (o una de sus palabras) empieza así, la calle en ellas; si no, de las calles de lo de
-   * delante, las de una población o una provincia que empieza así (primero las de población). `null` si no hay
-   * ninguna.
-   */
-  #sugerirConElSitioAMedias(
-    base: Base,
-    consulta: ConsultaDeSugerencias,
-    calle: string,
-    sitio: string,
-    limite: number,
-  ): Sugerencias | null {
-    const principio = plegar(sitio)
-      .replace(/[^\p{L}\d ]/gu, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (!principio || /\d/.test(principio) || contarLetras(calle) < LETRAS_DE_CALLE_CON_SITIO_A_MEDIAS) return null;
-    const empiezaAsi = (nombre: string) => ` ${plegar(nombre).replace(/[^\p{L}\d ]/gu, ' ')}`.includes(` ${principio}`);
-    const provincia = codigoDeProvincia(consulta.provincia ?? '');
-    const poblaciones: Sitio[] = [];
-    for (const [municipio, nombre] of base.nombres) {
-      if (provincia && Math.floor(municipio / 1000) !== Number(provincia)) continue;
-      if (empiezaAsi(nombre)) poblaciones.push({ municipio, nombre, como: SITIO_MUNICIPIO });
-      if (poblaciones.length > POBLACIONES_A_MEDIAS) break;
-    }
-    const sinSitio = { ...consulta, texto: calle };
-    if (poblaciones.length > 0 && poblaciones.length <= POBLACIONES_A_MEDIAS) {
-      const alli = this.#sugerir(sinSitio, limite, { conSitioAMedias: false, poblaciones });
-      if (alli.total > 0) return alli;
-    }
-    const enEspana = this.#sugerir(sinSitio, SUGERENCIAS_PARA_EL_SITIO_A_MEDIAS, { conSitioAMedias: false });
-    const enLaPoblacion = enEspana.resultados.filter((sugerencia) => empiezaAsi(sugerencia.poblacion));
-    const enLaProvincia = enEspana.resultados.filter(
-      (sugerencia) => !empiezaAsi(sugerencia.poblacion) && empiezaAsi(sugerencia.provincia),
-    );
-    const caben = [...enLaPoblacion, ...enLaProvincia];
-    return caben.length > 0 ? { estado: 'ok', total: caben.length, resultados: caben.slice(0, limite) } : null;
-  }
-
-  /**
-   * La calle en el sitio escrito en el propio texto: como población y, si el sitio se llama como una provincia y en
-   * esa población no hay ninguna, en toda la provincia («calle de los colegios, madrid»: en la capital no hay; en Alcalá
-   * de Henares, sí). `null` si no sale ninguna. `pistaDeProvincia`: la del campo de provincia, si la hay.
-   */
-  #sugerirEnElSitioEscrito(
-    base: Base,
-    consulta: ConsultaDeSugerencias,
-    calle: string,
-    sitio: string,
-    limite: number,
-    pistaDeProvincia = '',
-  ): Sugerencias | null {
-    if (sitiosQueSeLlaman(base, sitio, pistaDeProvincia ? Number(pistaDeProvincia) : undefined).length > 0) {
-      const enLaPoblacion = this.sugerir({ ...consulta, texto: calle, poblacion: sitio }, limite);
-      if (enLaPoblacion.total > 0) return enLaPoblacion;
-    }
-    const sinProvinciaDada = !pistaDeProvincia && !consulta.provincia?.trim();
-    if (sinProvinciaDada && codigoDeProvincia(sitio)) {
-      const enLaProvincia = this.sugerir({ ...consulta, texto: calle, provincia: sitio }, limite);
-      if (enLaProvincia.total > 0) return enLaProvincia;
-    }
-    return null;
-  }
-
-  /** Las vías candidatas: las de la población; si no, las de la provincia que empiezan así; si no, las de España. */
-  #candidatas(
-    base: Base,
-    escrito: Escrito,
-    poblacion: string | undefined,
-    provincia: number | undefined,
-    poblaciones: Sitio[] | undefined,
-  ): { vias: Candidata[]; sitioDe: Map<number, Sitio> } | Sugerencias {
-    const sitioDe = new Map<number, Sitio>();
-    const vias: Candidata[] = [];
-    const anadir = (via: Candidata, sitio: Sitio) => {
-      vias.push(via);
-      sitioDe.set(via.id, sitio);
-    };
-    if (poblaciones) {
-      // Las poblaciones que empiezan por el sitio a medio escribir (#sugerirConElSitioAMedias).
-      if (contarLetras(escrito.clave) < LETRAS_PARA_SUGERIR_EN_PROVINCIA)
-        return { estado: 'ok', total: 0, resultados: [] };
-      for (const sitio of poblaciones) {
-        const desde = sitio.municipio * VIAS_POR_MUNICIPIO;
-        for (const fila of base.viasQueEmpiezan(escrito.clave, desde, desde + VIAS_POR_MUNICIPIO - 1))
-          anadir(candidata(fila), sitio);
-      }
-      return { vias, sitioDe };
-    }
-    if (poblacion) {
-      for (const sitio of sitiosQueSeLlaman(base, poblacion, provincia).slice(0, SITIOS_PARA_SUGERIR))
-        for (const via of this.#viasDelMunicipio(base, sitio.municipio)) anadir(via, sitio);
-      return { vias, sitioDe };
-    }
-    if (provincia !== undefined) {
-      if (contarLetras(escrito.clave) < LETRAS_PARA_SUGERIR_EN_PROVINCIA)
-        return { estado: 'ok', total: 0, resultados: [] };
-      const desde = provincia * VIAS_POR_PROVINCIA;
-      for (const fila of base.viasQueEmpiezan(escrito.clave, desde, desde + VIAS_POR_PROVINCIA - 1))
-        anadir(candidata(fila), sitioDeLaProvincia(base, fila.id, undefined));
-      return { vias, sitioDe };
-    }
-    // Sin sitio todavía (se suele escribir la calle antes que la población): en toda España, con 3 letras al menos.
-    // Al elegir una se rellenan la población, la provincia y, si es uno, el código postal.
-    if (contarLetras(escrito.clave) < LETRAS_PARA_SUGERIR_EN_ESPANA)
-      return { estado: 'falta-sitio', total: 0, resultados: [] };
-    for (const fila of base.viasQueEmpiezanEnEspana(escrito.clave))
-      anadir(candidata(fila), sitioDeLaProvincia(base, fila.id, undefined));
-    return { vias, sitioDe };
-  }
-
-  /** Las vías de un municipio, preparadas para comparar (se guardan las de los últimos). */
   #viasDelMunicipio(base: Base, municipio: number): Candidata[] {
     const guardadas = this.#viasDeMunicipio.get(municipio);
-    if (guardadas) return guardadas;
+    if (guardadas) {
+      this.#viasDeMunicipio.delete(municipio);
+      this.#viasDeMunicipio.set(municipio, guardadas);
+      return guardadas;
+    }
     const desde = municipio * VIAS_POR_MUNICIPIO;
     const vias = base.todasLasVias(desde, desde + VIAS_POR_MUNICIPIO - 1).map(candidata);
     this.#viasDeMunicipio.set(municipio, vias);
@@ -722,13 +477,6 @@ function tramosDeLaVia(base: Base, via: number, codigoPostal: number | undefined
       tramos = codigos.map((cp) => ({ paridad: -1, desde: 0, hasta: -1, cp }));
   }
   return codigoPostal ? tramos.filter((tramo) => tramo.cp === codigoPostal) : tramos;
-}
-
-/** El sitio de una vía encontrada buscando sin población: en la provincia, o acotado por el código postal escrito. */
-function sitioDeLaProvincia(base: Base, via: number, codigoPostal: number | undefined): Sitio {
-  const municipio = municipioDeLaVia(via);
-  const como = codigoPostal ? SITIO_CODIGO_POSTAL : SITIO_PROVINCIA;
-  return { municipio, nombre: base.nombres.get(municipio) ?? '', como };
 }
 
 /**
@@ -815,22 +563,6 @@ function lugarParecido(
   return {
     calle: escribirCalle({ nombre: lugar.nombre, numero: partes.numero?.toUpperCase(), resto: partes.resto }),
     codigoPostal: codigos.length === 1 && unico ? codigoPostalConCeros(unico) : null,
-    poblacion: sitio.nombre,
-    provincia: provinciaDelMunicipio(sitio.municipio),
-  };
-}
-
-/** Una vía sugerida: su tipo y su nombre como se dice, y el código postal escrito o el único de la vía. */
-function sugerencia(base: Base, via: Candidata, sitio: Sitio, codigoEscrito: string | undefined): Direccion {
-  const codigos = [...new Set(base.tramos(via.id).map((tramo) => tramo.cp))];
-  const [unico] = codigos;
-  const codigoDeLaVia = codigos.length === 1 && unico !== undefined ? codigoPostalConCeros(unico) : null;
-  return {
-    calle: escribirCalle({
-      tipo: via.tipo ? tipoParaMostrar(via.tipo) : undefined,
-      nombre: nombreBienEscrito(nombreOficialHablado(via.nombre)),
-    }),
-    codigoPostal: codigoEscrito ?? codigoDeLaVia,
     poblacion: sitio.nombre,
     provincia: provinciaDelMunicipio(sitio.municipio),
   };

@@ -85,9 +85,6 @@ function agrupar<T, K>(lista: readonly T[], claveDe: (elemento: T) => K): Map<K,
 
 const deMenorAMayor = (a: number, b: number) => a - b;
 
-/** Una vía con todo (en memoria siempre trae su nombre). */
-type ViaCompleta = FilaDeVia & { nombre: string };
-
 export function baseEnMemoria(datos: DatosDelCallejero): Base {
   if (datos.version !== VERSION_TABLAS)
     throw new Error(`los datos son de la versión ${datos.version} de las tablas; vuelve a exportarlos`);
@@ -95,7 +92,7 @@ export function baseEnMemoria(datos: DatosDelCallejero): Base {
     .map(([codigo, nombre]) => ({ codigo, nombre }))
     .sort((a, b) => a.codigo - b.codigo);
 
-  const porCodigo: ViaCompleta[] = datos.vias
+  const porCodigo: FilaDeVia[] = datos.vias
     .map(([id, tipo, clave, nombre]) => ({ id, tipo, clave, nombre }))
     .sort((a, b) => a.id - b.id);
   const porClave = agrupar(porCodigo, (via) => via.clave);

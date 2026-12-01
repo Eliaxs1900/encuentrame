@@ -77,6 +77,6 @@ con 12 hilos.
 
 ## Los tests
 
-- **`npm test`:** 117 pruebas: con un trozo del callejero del INE (`test/fixtures/ine-callejero.zip`), la orden de
+- **`npm test`:** 122 pruebas: con un trozo del callejero del INE (`test/fixtures/ine-callejero.zip`), la orden de
   terminal, el contrato (por HTTP y en tanda) y la API pública.
-- **`CALLEJERO_REAL=callejero.db npm test`:** 137 pruebas, que suman los casos reales contra toda España.
+- **`CALLEJERO_REAL=callejero.db npm test`:** 142 pruebas, que suman los casos reales contra toda España.
