@@ -44,6 +44,9 @@
   foco al campo; «Dejarlo como está» va también con el teclado; para el lector de pantalla, cada lista con su nombre y
   una sola región viva. `?trozos=` vale sin la barra final. Los GIFs, rehechos con la dirección entera mientras se
   escribe.
+- **La API, documentada y comprobada:** cada función, clase, método y tipo que sale del paquete lleva su TSDoc (qué
+  hace, `@param` por parámetro y `@returns`), y `npm run tsdoc` (también dentro de `npm test`) comprueba, como javadoc,
+  que no falte ninguno, que cada `@param` sea un parámetro de verdad y que lleve el guion de TSDoc.
 - **Por dentro, más limpio (responde lo mismo):** el autocompletado, en su fichero (`buscador/sugerencias.ts`); fuera
   el código que no se usaba (`mismaPoblacion`, doce abreviaturas a mano que el INE ya trae y nunca se aplicaban, una
   comprobación que siempre daba sí); lo repetido, una vez (la provincia de un municipio, la marca de una abreviatura,

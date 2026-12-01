@@ -24,18 +24,30 @@ export const VIAS_MINIMAS = 500_000;
 /** La primera comprobación, al minuto de empezar. */
 const PRIMERA_COMPROBACION = 60_000;
 
+/** Un fallo al actualizar: cuándo (fecha ISO) y por qué. */
 export type Fallo = { cuando: string; motivo: string };
+/** Lo que ha pasado al actualizar: ya estaba al día, se ha actualizado o ha fallado (y se queda la base anterior). */
 export type ResultadoDeActualizar = 'al-dia' | 'actualizado' | 'fallido';
 
 type OpcionesDeActualizar = {
+  /** El reloj, en milisegundos (para las pruebas). */
   ahora?: () => number;
+  /** Con qué se descarga (para las pruebas). */
   fetcher?: typeof fetch;
+  /** Dónde dejar los avisos, una línea cada uno. */
   registrar?: (linea: string) => void;
+  /** Con menos vías, el zip no está entero y no se cambia la base. */
   viasMinimas?: number;
 };
 
 /** El último fallo de la actualización (para avisar); se limpia con la siguiente que salga bien. */
 let ultimo: Fallo | null = null;
+
+/**
+ * El último fallo al actualizar, para avisar de él.
+ *
+ * @returns El fallo, o `null` si la última actualización salió bien (o no ha habido ninguna).
+ */
 export const ultimoFallo = (): Fallo | null => ultimo;
 
 /** `072026` → 202607, para comparar publicaciones. */
@@ -65,16 +77,25 @@ export function tocaMirar(actual: InfoDeLaBase | null, ahora: number): boolean {
   return ahora >= siguiente;
 }
 
+/** Lo que dice `comprobarVersion`: qué tiene la base, qué ha publicado el INE y si hay que actualizar. */
 export type Comprobacion = {
   /** Lo que dice la base importada (`null` si no hay). */
   base: InfoDeLaBase | null;
   /** La última publicación del INE (`072026` es julio de 2026). */
   ine: string;
+  /** Si no hace falta actualizar. */
   alDia: boolean;
+  /** Por qué hay que actualizar, o `al-dia`. */
   motivo: MotivoDeActualizar;
 };
 
-/** Mira una vez la página del INE y dice si la base está al día. No descarga nada. */
+/**
+ * Mira una vez la página del INE y dice si la base está al día. No descarga nada.
+ *
+ * @param ruta - La base importada.
+ * @param opciones - El reloj y con qué se descarga, para las pruebas.
+ * @returns Qué publicación tiene la base, cuál es la última del INE y si hay que actualizar.
+ */
 export async function comprobarVersion(
   ruta: string,
   { ahora = Date.now, fetcher = fetch }: Pick<OpcionesDeActualizar, 'ahora' | 'fetcher'> = {},
@@ -85,7 +106,16 @@ export async function comprobarVersion(
   return { base, ine, alDia: motivo === 'al-dia', motivo };
 }
 
-/** Una comprobación: ¿toca? Si toca, descarga e importa. */
+/**
+ * Comprueba si toca y, si toca (hay una publicación más nueva, la base tiene más de un año o es de otra versión de las
+ * tablas), descarga e importa. El fichero se cambia al terminar, así que quien lo usa no nota nada. Si falla, se queda
+ * la base anterior y `ultimoFallo()` dice por qué.
+ *
+ * @param ruta - La base importada (si no está, se importa).
+ * @param opciones - Dónde dejar los avisos (`registrar`, por defecto la consola), y el reloj, con qué se descarga y
+ *   las vías mínimas, para las pruebas.
+ * @returns `al-dia`, `actualizado` o `fallido`.
+ */
 export async function actualizarSiToca(
   ruta: string,
   { ahora = Date.now, fetcher = fetch, registrar = console.log, viasMinimas = VIAS_MINIMAS }: OpcionesDeActualizar = {},
@@ -118,7 +148,12 @@ export async function actualizarSiToca(
 
 /**
  * La actualización automática, apagada si no se enciende con `{ activo: true }`. Encendida, mira al minuto de empezar
- * y luego cada día si toca (`tocaMirar`): mientras no toque, no pregunta al INE. Devuelve la función para pararla.
+ * y luego cada día si toca (`tocaMirar`): mientras no toque, no pregunta al INE. Si falla, lo vuelve a intentar al
+ * día siguiente.
+ *
+ * @param ruta - La base importada.
+ * @param opciones - `activo` para encenderla; dónde dejar los avisos (`registrar`) y el reloj, para las pruebas.
+ * @returns La función que la para.
  */
 export function empezarActualizaciones(
   ruta: string,

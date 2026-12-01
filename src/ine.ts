@@ -73,7 +73,12 @@ export function leerTramo(linea: string): TramoDelINE {
   };
 }
 
-/** Tipos de vía (TiposVia.csv del INE: `TIPO_VIA;SINONIMO;DESCRIPCION;…`): código → nombre («AVDA» → «AVENIDA»). */
+/**
+ * Lee los tipos de vía del INE (TiposVia.csv: `TIPO_VIA;SINONIMO;DESCRIPCION;…`), para `importarZip`.
+ *
+ * @param csv - El fichero ya leído (viene en latin1).
+ * @returns Cada código con su nombre: «AVDA» → «AVENIDA».
+ */
 export function leerTiposDeVia(csv: string): Map<string, string> {
   const tipos = new Map<string, string>();
   for (const linea of csv.split(/\r?\n/).slice(1)) {

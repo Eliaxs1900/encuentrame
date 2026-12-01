@@ -123,12 +123,21 @@ export class Buscador {
     );
   }
 
-  /** La atribución de la base que hay, que pide la licencia del INE, o `null` si no hay base. */
+  /**
+   * La cita que pide la licencia del INE, con la fecha de la base que hay.
+   *
+   * @returns «INE, Callejero del Censo Electoral (julio de 2026)», o `null` si no hay base.
+   */
   atribucion(): string | null {
     return this.#laBase()?.atribucion ?? null;
   }
 
-  /** Busca una dirección ya separada en sus campos. */
+  /**
+   * Busca una dirección ya separada en sus campos.
+   *
+   * @param consulta - La calle con su número y su piso, y la población, el código postal o la provincia que haya.
+   * @returns El estado (`encontrada`, `elegir`, `parecidas`, `ninguna` o `sin-base`) y las direcciones.
+   */
   buscar(consulta: Consulta): Resultado {
     return paraLaApi(
       this.#buscarConCapital({
@@ -143,6 +152,11 @@ export class Buscador {
    * Busca lo escrito tal cual («calle del arenal 5 madrid»): se prueban los cortes posibles (qué es calle y qué es
    * sitio) y valen los que casan de verdad en el callejero. De todos, solo los del **mejor nivel**: si dos lecturas
    * igual de buenas dan cosas distintas, a elegir. Las pistas (los demás campos) valen si el texto no trae sitio.
+   *
+   * @param escrito - La dirección como se haya escrito, en cualquier orden y con erratas.
+   * @param pistasEscritas - Lo que haya en los demás campos del formulario: código postal, población, provincia.
+   * @returns El estado (`encontrada`, `elegir`, `parecidas`, `ninguna` o `sin-base`), las direcciones y, si la calle
+   *   está en demasiados sitios, `pista: 'falta-poblacion'`.
    */
   buscarTexto(escrito: string, pistasEscritas: Pistas = {}): Resultado {
     const texto = conLosSignosEnSuForma(escrito);
@@ -403,6 +417,10 @@ export class Buscador {
    * El autocompletado mientras se escribe la calle (`sugerencias.ts`): en el sitio de los campos (población, código
    * postal o provincia), las vías que siguen valiendo con lo escrito, las `limite` primeras y cuántas son. Sin sitio y
    * con pocas letras no se sugiere (en toda España, «Calle M» son miles).
+   *
+   * @param consulta - Lo escrito hasta ahora, y la población, el código postal o la provincia que haya.
+   * @param limite - Cuántas como mucho (un límite negativo es 0).
+   * @returns `ok`, `falta-sitio` (pocas letras y sin sitio) o `sin-base`, cuántas valen y las primeras.
    */
   sugerir(consulta: ConsultaDeSugerencias, limite = 8): Sugerencias {
     return this.#sugeridor.sugerir(consulta, limite);

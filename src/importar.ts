@@ -36,6 +36,7 @@ export type FuentesDelINE = {
   tipos: Map<string, string>;
 };
 
+/** Qué importar y cómo. */
 export type OpcionesDeImportacion = {
   /** La publicación del INE: `072026` es julio de 2026. */
   publicacion: string;
@@ -43,9 +44,11 @@ export type OpcionesDeImportacion = {
   provincias?: Set<string>;
   /** Si salen menos vías, el zip no está entero y no se cambia la base. */
   viasMinimas?: number;
+  /** El reloj, para la fecha de importación (para las pruebas). */
   ahora?: () => Date;
 };
 
+/** Lo importado: cuántos municipios, vías y tramos, cuánto ocupa la base y cuánto ha tardado. */
 export type Informe = { municipios: number; vias: number; tramos: number; bytes: number; milisegundos: number };
 
 /** Lo que dice la base importada de sí misma. */
@@ -56,6 +59,11 @@ type Fetcher = typeof fetch;
 /**
  * Escribe la base del callejero en `salida`: primero en `salida.tmp` y, si sale entera, la cambia por la que hubiera.
  * Si algo falla a medias, borra el `.tmp` y la base anterior se queda como estaba.
+ *
+ * @param fuentes - Las líneas de los ficheros del INE (unidades poblacionales, vías y tramos) y los tipos de vía.
+ * @param salida - Dónde escribir la base.
+ * @param opciones - La publicación, las provincias, las vías mínimas y el reloj.
+ * @returns Lo importado.
  */
 export async function construirCallejero(
   fuentes: FuentesDelINE,
@@ -190,7 +198,15 @@ function guardarMeta(
   meta.run('importada', importada.toISOString());
 }
 
-/** Importa desde el zip del INE: el de toda España o uno con solo algunos municipios, como el de las pruebas. */
+/**
+ * Importa desde el zip del INE: el de toda España o uno con solo algunos municipios, como el de las pruebas.
+ *
+ * @param zip - El zip del callejero (`caj_esp_MMAAAA.zip`), ya leído.
+ * @param salida - Dónde escribir la base.
+ * @param opciones - La publicación, las provincias, las vías mínimas y los tipos de vía (`leerTiposDeVia`; sin
+ *   ellos, los tipos quedan abreviados).
+ * @returns Lo importado.
+ */
 export function importarZip(
   zip: Buffer,
   salida: string,
@@ -206,7 +222,12 @@ export function importarZip(
   return construirCallejero(fuentes, salida, opciones);
 }
 
-/** La última publicación del callejero (`072026` = julio de 2026), mirando la página del INE. */
+/**
+ * La última publicación del callejero, mirando la página del INE.
+ *
+ * @param fetcher - Con qué se descarga (para las pruebas).
+ * @returns La publicación: `072026` es julio de 2026.
+ */
 export async function ultimaPublicacion(fetcher: Fetcher = fetch): Promise<string> {
   const respuesta = await fetcher(PAGINA_DEL_INE, { signal: AbortSignal.timeout(TIEMPO_MAXIMO_DE_LA_PAGINA) });
   if (!respuesta.ok) throw new Error(`La página del INE respondió ${respuesta.status}`);
@@ -237,6 +258,10 @@ export async function descargar(
 /**
  * Descarga el callejero de `publicacion` (y los tipos de vía) del INE y lo importa en `salida`. Solo sale la petición
  * del fichero público.
+ *
+ * @param salida - Dónde escribir la base.
+ * @param opciones - La publicación, las provincias, las vías mínimas, el reloj y con qué se descarga.
+ * @returns Lo importado.
  */
 export async function descargarEImportar(
   salida: string,
@@ -256,7 +281,12 @@ async function tiposDeViaDelINE(fetcher: Fetcher): Promise<Map<string, string>> 
   }
 }
 
-/** Lo que dice la base importada de sí misma (tabla `meta`), o `null` si no hay base. */
+/**
+ * Lo que dice la base importada de sí misma (tabla `meta`).
+ *
+ * @param ruta - La base.
+ * @returns La publicación, cuándo se importó, qué provincias y la versión de las tablas; o `null` si no hay base.
+ */
 export function infoDeLaBase(ruta: string): InfoDeLaBase | null {
   if (!existsSync(ruta)) return null;
   try {
