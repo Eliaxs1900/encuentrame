@@ -174,12 +174,10 @@ export class Buscador {
     const conLosPisos = conLosPisosDetrasDelNumero(texto);
     if (conLosPisos) intentos.push(this.#buscarTalCual(base, conLosPisos, pistas, true));
     // Si lo de detrás del número ya es un sitio entero, estaba en su orden: «Ronda 69 Almería» no es la calle Almería.
-    // Con el código postal escrito, sí se prueba: el código descarta la lectura mala, y «Alameda, 17 - 32570 Maside» es
-    // la Alameda Maside.
+    // También con el código postal escrito: no basta para descartar la lectura mala, porque el pueblo es el mismo
+    // («Alameda, 17 - 32570 Maside» no es una calle «Maside» de Maside, sino la calle Alameda).
     const numero = conElNumeroAlFinal(conLosPisos ?? texto);
-    const conCodigoPostal = numero?.conCodigoPostal || Boolean(pistas.codigoPostal?.trim());
-    const enSuOrden = numero !== null && !conCodigoPostal && esUnSitio(base, numero.despues);
-    if (numero && (!numero.antes || esUnSitio(base, numero.antes)) && !enSuOrden)
+    if (numero && (!numero.antes || esUnSitio(base, numero.antes)) && !esUnSitio(base, numero.despues))
       intentos.push(this.#buscarTalCual(base, numero.texto, pistas, false));
     // La primera lectura que la encuentra; si ninguna, la primera con parecidas; si no, lo de tal cual.
     return (
