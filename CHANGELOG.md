@@ -44,6 +44,9 @@
   foco al campo; «Dejarlo como está» va también con el teclado; para el lector de pantalla, cada lista con su nombre y
   una sola región viva. `?trozos=` vale sin la barra final. Los GIFs, rehechos con la dirección entera mientras se
   escribe.
+- **La demo, el cursor donde se pincha:** en Chromium, un clic en el campo por encima o por debajo de la letra llevaba
+  el cursor al principio o al final, aunque la línea ocupe todo el campo. Ahora queda donde se pincha, en los cuatro
+  campos.
 - **El orden libre, sin rellenar mal:** una calle que se llama como un pueblo (el nombre acaba como uno, o va delante
   del número y un sitio detrás) ya no se rellena con una calle de otro sitio. El sitio entre la calle y el número pide
   una calle entera (que no acabe en «de», «los»…, y con tipo de vía o dos palabras); el número no se mueve si detrás ya
