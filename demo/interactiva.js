@@ -480,7 +480,42 @@ function alPulsar(evento) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// El cursor donde se pincha
+
+// Chromium solo coloca el cursor en la franja del alto de la letra: un clic más arriba lo lleva al principio y uno más
+// abajo, al final, aunque la línea ocupe todo el campo. Al soltar, si ha saltado a un extremo, se pone donde se pinchó.
+const lienzo = document.createElement('canvas').getContext('2d');
+
+/** La posición del texto del campo más cercana a la x del clic, midiendo lo escrito con la letra del campo. */
+function posicionEnX(campo, x) {
+  const estilo = getComputedStyle(campo);
+  lienzo.font = estilo.font;
+  const inicio =
+    campo.getBoundingClientRect().left +
+    Number.parseFloat(estilo.borderLeftWidth) +
+    Number.parseFloat(estilo.paddingLeft) -
+    campo.scrollLeft;
+  const distancia = (hasta) => Math.abs(lienzo.measureText(campo.value.slice(0, hasta)).width - (x - inicio));
+  let mejor = 0;
+  for (let i = 1; i <= campo.value.length; i++) if (distancia(i) < distancia(mejor)) mejor = i;
+  return mejor;
+}
+
+function cursorDondeSePincha(campo) {
+  campo.addEventListener('mouseup', (evento) => {
+    // Una selección (arrastrar, doble clic) se deja como está.
+    if (evento.button !== 0 || campo.selectionStart !== campo.selectionEnd) return;
+    const actual = campo.selectionStart;
+    if (actual !== 0 && actual !== campo.value.length) return;
+    const donde = posicionEnX(campo, evento.clientX);
+    if (donde !== actual) campo.setSelectionRange(donde, donde);
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Arrancar
+
+for (const campo of [entrada, ...Object.values(cajas)]) cursorDondeSePincha(campo);
 
 for (const [campo, caja] of Object.entries(cajas)) {
   caja.addEventListener('input', () => {
