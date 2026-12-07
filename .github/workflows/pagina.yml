@@ -39,7 +39,12 @@ jobs:
       - name: Al día con el INE
         id: base
         run: |
-          node src/terminal.ts actualizar --base callejero.db
+          # Si el INE no responde (a veces no deja entrar desde GitHub), vale la base guardada en la caché, que es de
+          # estas mismas tablas (la clave lleva el esquema); sin base, no hay página.
+          if ! node src/terminal.ts actualizar --base callejero.db; then
+            node src/terminal.ts info --base callejero.db > /dev/null || exit 1
+            echo "::warning::El INE no responde: se publica con la base guardada"
+          fi
           echo "publicacion=$(node src/terminal.ts info --base callejero.db | jq -r .publicacion)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@v4
         if: steps.cache.outputs.cache-matched-key != format('callejero-{0}-{1}', hashFiles('src/esquema.ts', 'src/importar.ts', 'src/ine.ts', 'src/zip.ts'), steps.base.outputs.publicacion)
