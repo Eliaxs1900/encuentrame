@@ -28,7 +28,7 @@ las calles de España con sus números y sus códigos postales. Solo da por buen
 - **No se inventa nada.** Si duda, no elige: devuelve las posibles (la calle y la plaza Mayor) o las que se parecen,
   para que elija la persona.
 - **Está medida con toda España.** Se ha buscado cada calle de España con números escrita con cada forma de su tipo de
-  vía: 5,9 millones de búsquedas. El 99,86 % dan justo lo esperado y solo 4 dan un código postal equivocado, las cuatro
+  vía: 5,9 millones de búsquedas. El 99,87 % dan justo lo esperado y solo 4 dan un código postal equivocado, las cuatro
   en la misma calle. [Cómo se midió](docs/calidad.md).
 - **No le pregunta a nadie.** La copia del callejero está en tu servidor, en una base SQLite, o en el navegador de quien
   escribe. Ninguna dirección sale de ahí.

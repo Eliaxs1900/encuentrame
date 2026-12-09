@@ -54,6 +54,13 @@
   gana el sitio delante; y las parecidas con el sitio en medio, solo con tipo de vía. Con datos mínimos, los falsos
   positivos de la aleatoria vuelven a los de la 0.0.1 (de 62 y 78 a 36 y 44), sin perder ningún acierto. Y una sigla con
   puntos ya no deja el nombre en minúsculas («Plaza de la ONCE»).
+- **La Gran Vía de Madrid:** «gran via 28 madrid» no encontraba nada. «Gran vía» es también un tipo de vía (la de les
+  Corts Catalanes), y con solo el número detrás se leía como el tipo de una calle «28». Ahora un tipo de dos palabras con
+  solo el número detrás se prueba también como el nombre («gran via 28», «camino nuevo 1», «poligono industrial 13»);
+  uno de una palabra, no («ronda 7», «calzada 2»: hay en muchos pueblos, y sin el pueblo escrito se rellenaría la de la
+  capital). Y el censo no trae los portales sin vecinos: si el número cae en un hueco entre los tramos de la capital y
+  otros pueblos de la provincia sí lo tienen, se pregunta con la capital entre ellos («calle gran via 28 madrid»), en vez
+  de dejarla fuera. En la prueba exhaustiva, 163 aciertos más y 167 «ninguna» menos, con los mismos falsos positivos.
 - **La API, documentada y comprobada:** cada función, clase, método y tipo que sale del paquete lleva su TSDoc (qué
   hace, `@param` por parámetro y `@returns`), y `npm run tsdoc` (también dentro de `npm test`) comprueba, como javadoc,
   que no falte ninguno, que cada `@param` sea un parámetro de verdad y que lleve el guion de TSDoc.

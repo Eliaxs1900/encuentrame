@@ -3,7 +3,7 @@
 [← Volver al README](../README.md)
 
 Medido en un Mac (12 hilos) con la publicación del INE de julio de 2026: la prueba exhaustiva y la aleatoria, el
-1-dic-2026 con las tablas v7; las demás, el 30-nov-2026. Cada cambio del reconocimiento se compara con la exhaustiva y
+9-dic-2026 con las tablas v7; las demás, el 30-nov-2026. Cada cambio del reconocimiento se compara con la exhaustiva y
 con la aleatoria anteriores: los falsos positivos no pueden subir ni ninguna búsqueda ir a peor. La exhaustiva siempre
 escribe la calle antes que el sitio; el orden libre solo lo prueba la aleatoria.
 
@@ -22,9 +22,9 @@ Lo esperado lo calcula mirando la base, no el código que se prueba.
 | --------------------------------------- | ---------------------------: |
 | Vías probadas                           |                      758.245 |
 | Búsquedas                               |                    5.936.185 |
-| Aciertos                                |                  **99,86 %** |
+| Aciertos                                |                  **99,87 %** |
 | Útil (la buena, o la buena para elegir) |                  **99,99 %** |
-| Fallos de verdad                        |                          844 |
+| Fallos de verdad                        |                          677 |
 | Falsos positivos (un código postal mal) | **4**, los 4 en la misma vía |
 
 Lo que queda:
@@ -33,8 +33,7 @@ Lo que queda:
 | --------: | ---------------------------------------------------------------- | ------------------------------------------------------ |
 |       228 | Tipo `CARACTER` del INE (nadie lo escribe; no es un fallo)       | «caracter El Seg, Alpera»                              |
 |       193 | Número dentro del nombre                                         | «lugar Huerta 1 del Valle, Écija»                      |
-|       156 | El tipo compuesto se queda con todo el nombre                    | «camino Hondo 1, Hurones»                              |
-|       142 | Direcciones rústicas de polígono y parcela                       | «lugar Pol., 107, Parcela 93-G, Daimiel»               |
+|       131 | Direcciones rústicas de polígono y parcela                       | «lugar Pol., 107, Parcela 93-G, Daimiel»               |
 |        46 | Otros                                                            | «calle Extramuros, San Martín de la Virgen de Moncayo» |
 |        34 | Forma que pide punto, con más números o con el tipo vasco detrás | «via Pullegi Bidea 1, Oiartzun»                        |
 |        17 | Paréntesis en el nombre                                          | «camino Sevilla (de) 3, Sanlúcar de Barrameda»         |
@@ -86,6 +85,6 @@ con 12 hilos.
 
 ## Los tests
 
-- **`npm test`:** 127 pruebas: con un trozo del callejero del INE (`test/fixtures/ine-callejero.zip`), la orden de
+- **`npm test`:** 128 pruebas: con un trozo del callejero del INE (`test/fixtures/ine-callejero.zip`), la orden de
   terminal, el contrato (por HTTP y en tanda), la API pública y su documentación (TSDoc).
-- **`CALLEJERO_REAL=callejero.db npm test`:** 148 pruebas, que suman los casos reales contra toda España.
+- **`CALLEJERO_REAL=callejero.db npm test`:** 153 pruebas, que suman los casos reales contra toda España.
