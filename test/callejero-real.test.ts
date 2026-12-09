@@ -44,6 +44,14 @@ describe('con el callejero de toda España', { skip: !ruta }, () => {
         'Calle de la Iglesia, 1 · 28939 Arroyomolinos (Madrid)',
       ],
     ],
+    // «Gran vía» es también un tipo de vía: detrás solo va el número, así que es el nombre (el 28 no está en el censo:
+    // no tiene vecinos).
+    ['gran via 4 madrid', ['encontrada', 'Calle Gran Via, 4 · 28013 Madrid (Madrid)']],
+    ['gran via 28 madrid', ['encontrada', 'Calle Gran Via, 28 · 28013 Madrid (Madrid)']],
+    [
+      'gran via de les corts catalanes 600 barcelona',
+      ['encontrada', 'Gran Via de les Corts Catalanes, 600 · 08007 Barcelona (Barcelona)'],
+    ],
   ] as [string, string[]][]) {
     test(texto, () => assert.deepEqual(tal(texto), esperado));
   }
@@ -84,6 +92,14 @@ describe('con el callejero de toda España', { skip: !ruta }, () => {
       callejero.buscarTexto('calle alameda 17, 32570 maside').resultados[0]?.calle ?? '',
       /^Calle Alameda, 17/,
     );
+  });
+
+  test('el número en un hueco del censo de la capital: se pregunta, también por la capital', () => {
+    // El 28 de la Gran Vía de Madrid no tiene vecinos (no está en ningún tramo), y otros pueblos de la provincia tienen
+    // una calle Gran Vía con un 28. Puede ser cualquiera: a elegir, con Madrid.
+    const [estado, ...resultados] = tal('calle gran via 28 madrid');
+    assert.equal(estado, 'elegir');
+    assert.ok(resultados.includes('Calle Gran Via, 28 · 28013 Madrid (Madrid)'), resultados.join('\n'));
   });
 
   test('la calle existe en demasiados sitios: que se escriba la población, con el tipo o sin él', () => {

@@ -39,6 +39,7 @@ import {
   decidir,
   type Encontrada,
   LUGAR_COMO_CALLE,
+  MAXIMO_PARA_ELEGIR,
   NINGUNA,
   NUMERO_EN_SU_TRAMO,
   NUMERO_FUERA_DE_TRAMO,
@@ -60,8 +61,11 @@ import {
 } from './sitios.ts';
 import { Sugeridor } from './sugerencias.ts';
 
-/** Una decisión con su puntuación (`puntuacion.ts`): de varias lecturas, gana la más baja. */
-type Puntuada = Decision & { puntuacion: number };
+/**
+ * Una decisión con su puntuación (`puntuacion.ts`): de varias lecturas, gana la más baja. `enUnHueco`: el número no
+ * está en ningún tramo, pero cae entre el primero y el último de su lado (un portal sin vecinos, que el censo no trae).
+ */
+type Puntuada = Decision & { puntuacion: number; enUnHueco?: boolean };
 
 const SIN_PUNTUACION = Number.POSITIVE_INFINITY;
 const NINGUNA_PUNTUADA: Puntuada = { ...NINGUNA, puntuacion: SIN_PUNTUACION };
@@ -104,6 +108,13 @@ const enElTramo = (portal: number | undefined) => (tramo: Tramo) =>
   tramo.paridad === (portal % 2 === 1 ? 1 : 2) &&
   tramo.desde <= portal &&
   portal <= tramo.hasta;
+
+/** ¿Cae el portal entre el primer tramo y el último de su lado, aunque no esté en ninguno? */
+function entreSusTramos(tramos: Tramo[], portal: number | undefined): boolean {
+  if (portal === undefined) return false;
+  const suLado = tramos.filter((tramo) => tramo.paridad === (portal % 2 === 1 ? 1 : 2));
+  return suLado.some((tramo) => tramo.hasta < portal) && suLado.some((tramo) => portal < tramo.desde);
+}
 
 /** De dónde sale la base en cada momento: `null` si no hay. Si devuelve otra, la búsqueda se adapta (se ha reimportado). */
 export type OrigenDeLaBase = () => Base | null;
@@ -273,7 +284,14 @@ export class Buscador {
     // con la provincia entera: gana la mejor (aunque sean tantas que no se pueda elegir: nada); a la par, la capital.
     if (nivelDelNumero(enLaCapital.puntuacion) < NUMERO_FUERA_DE_TRAMO) return enLaCapital;
     const enLaProvincia = this.#buscarCalle(consulta);
-    return enLaProvincia.puntuacion < enLaCapital.puntuacion ? enLaProvincia : enLaCapital;
+    if (enLaProvincia.puntuacion >= enLaCapital.puntuacion) return enLaCapital;
+    if (!enLaCapital.enUnHueco || (enLaProvincia.estado !== 'encontrada' && enLaProvincia.estado !== 'elegir'))
+      return enLaProvincia;
+    // Gana la provincia, pero el número de la capital cae en un hueco entre sus tramos: el censo no trae los portales
+    // sin vecinos (el 28 de la Gran Vía de Madrid). Puede ser la capital o un pueblo: se pregunta, con la capital.
+    const resultados = sinRepetir([...enLaCapital.resultados, ...enLaProvincia.resultados]);
+    if (resultados.length > MAXIMO_PARA_ELEGIR) return enLaProvincia;
+    return { ...enLaProvincia, estado: 'elegir', resultados };
   }
 
   /** Busca la calle de la consulta en su sitio (o en toda España, con `enEspana`), con todas sus lecturas. */
@@ -536,7 +554,9 @@ function elegirEntreLosAciertos(aciertos: Acierto[], principal: PartesDeCalle, l
   // Arenal») o si solo se ha encontrado buscando en toda la provincia.
   const dudosa = !conSuTipo || nivelDelSitioLeido === SITIO_PROVINCIA;
   const estado = dudosa && decision.estado === 'encontrada' ? 'elegir' : decision.estado;
-  return { ...decision, estado, puntuacion: puntuar(nivelDelNumeroLeido, nivelDelSitioLeido, !conSuTipo) };
+  const enUnHueco =
+    nivelDelNumeroLeido === NUMERO_FUERA_DE_TRAMO && usados.some((a) => entreSusTramos(a.tramos, a.lectura.portal));
+  return { ...decision, estado, puntuacion: puntuar(nivelDelNumeroLeido, nivelDelSitioLeido, !conSuTipo), enUnHueco };
 }
 
 /**

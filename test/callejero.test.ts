@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, test } from 'node:test';
 import { Callejero } from '../src/buscador/callejero.ts';
+import { lecturasPosibles } from '../src/buscador/lecturas.ts';
 import { separarCalle } from '../src/calle.ts';
 import { tipoParaMostrar } from '../src/diccionario-tipos.ts';
 import { construirCallejero, importarZip } from '../src/importar.ts';
@@ -93,6 +94,29 @@ describe('la calle por piezas', () => {
     assert.equal(claveDeCalle(separarCalle("Carrer de l'Hospital").nombre), claveDeCalle("HOSPITAL (DE L')"));
     assert.equal(claveDeCalle('del Arenal'), claveDeCalle('ARENAL'));
     assert.equal(claveDeCalle('Puerta del Sol'), 'puerta sol');
+  });
+
+  test('un tipo de dos palabras con solo el número detrás también es el nombre: «Gran Vía 4», nº 4', () => {
+    const lecturas = (texto: string) =>
+      lecturasPosibles(separarCalle(texto)).todas.map(({ tipo, nombre, portal, resto }) => ({
+        tipo,
+        nombre,
+        portal,
+        resto,
+      }));
+    // La principal es la del tipo («gran vía», como la de les Corts Catalanes) y la calle «4»; la otra, la Gran Vía, nº 4.
+    assert.deepEqual(lecturas('Gran Vía 4, 2ºB').slice(0, 2), [
+      { tipo: 'Gran Vía', nombre: '4, 2ºB', portal: undefined, resto: undefined },
+      { tipo: undefined, nombre: 'Gran Vía', portal: 4, resto: '2ºB' },
+    ]);
+    // Un tipo de dos palabras, también el corto con el resto de nombre: «camino Nuevo 1» es el camino Nuevo, nº 1.
+    assert.deepEqual(
+      lecturas('camino Nuevo 1').find((lectura) => lectura.tipo === 'camino'),
+      { tipo: 'camino', nombre: 'Nuevo', portal: 1, resto: undefined },
+    );
+    // Con un nombre detrás del tipo, nada cambia. Con un tipo de una palabra, tampoco: «Ronda 7» es la calle «7».
+    assert.equal(lecturas('Gran Via de les Corts Catalanes 600')[0]?.nombre, 'de les Corts Catalanes');
+    assert.ok(!lecturas('Ronda 7').some((lectura) => lectura.nombre === 'Ronda' && lectura.portal === 7));
   });
 });
 
